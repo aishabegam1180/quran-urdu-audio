@@ -2,6 +2,7 @@
 # It installs NEXT TO the real app (different app id and name "Quran Safar TEST"), so testing it
 # does not touch the Play Store app or its data. It never builds the Play bundle (AAB).
 # Download: https://github.com/<owner>/<repo>/releases/download/test/QuranSafar-TEST.apk
+# Changes only to data/check workflows or .md files do not start a test build.
 name: Build test app (update-c)
 
 on:
