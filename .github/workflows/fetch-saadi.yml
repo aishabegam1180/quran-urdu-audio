@@ -28,17 +28,18 @@ jobs:
                   except Exception as e:
                       print("retry", u, e); time.sleep(3 + k * 3)
               raise SystemExit("failed " + u)
-          print(json.dumps(get("https://quranenc.com/api/v1/tafsir/sura/urdu_saadi/1"), ensure_ascii=False)[:1500])
           meta = [t for t in get("https://quranenc.com/api/v1/tafsirs/list/ur")["tafsirs"] if t["key"] == "urdu_saadi"][0]
-          out = {"key": meta["key"], "version": meta["version"], "last_update": meta["last_update"], "source": "QuranEnc.com", "ayahs": {}}
+          out = {"key": meta["key"], "version": meta["version"], "last_update": meta["last_update"], "source": "QuranEnc.com", "surahs": {}}
           for s in range(1, 115):
               d = get(f"https://quranenc.com/api/v1/tafsir/sura/urdu_saadi/{s}")
-              for row in d["result"]:
-                  out["ayahs"][f"{s}:{row['aya']}"] = row
+              out["surahs"][str(s)] = d["result"]  # rows: type, from_aya, to_aya, text (tafsir may cover a range of ayahs)
               time.sleep(0.4)
           json.dump(out, open("urdu_saadi.json", "w"), ensure_ascii=False)
-          print("version", out["version"], "ayah rows", len(out["ayahs"]))
-          print(json.dumps(out["ayahs"]["1:1"], ensure_ascii=False)[:600])
+          rows = sum(len(v) for v in out["surahs"].values())
+          types = {}
+          for v in out["surahs"].values():
+              for r in v: types[r["type"]] = types.get(r["type"], 0) + 1
+          print("version", out["version"], "rows", rows, types)
           PY
           gzip -k urdu_saadi.json && ls -la urdu_saadi.json* | tee -a saadi-log.txt
       - name: Save
