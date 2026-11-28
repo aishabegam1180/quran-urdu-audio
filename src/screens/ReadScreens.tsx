@@ -29,6 +29,7 @@ import {
   verseOfDay,
 } from '../quran';
 import { ayahKey, ReadMode } from '../reading';
+import { loadTafseer, tafseerCredit, tafseerFor, tafseerLoaded, TafseerLang } from '../tafseer';
 import { searchKey, SURAHS, surahInfo } from '../surahs';
 import { FONTS, Theme } from '../theme';
 import { AppCtx } from '../types';
@@ -111,6 +112,10 @@ export const AyahRow = memo(function AyahRow({
   marked,
   playing,
   onPress,
+  tafOpen = false,
+  tafLang = 'both',
+  onTafseer,
+  onTafLang,
 }: {
   t: Theme;
   q: QuranText;
@@ -121,6 +126,10 @@ export const AyahRow = memo(function AyahRow({
   marked: boolean;
   playing: boolean;
   onPress: (surah: number, ayah: number) => void;
+  tafOpen?: boolean;
+  tafLang?: TafseerLang;
+  onTafseer?: (surah: number, ayah: number) => void;
+  onTafLang?: (l: TafseerLang) => void;
 }) {
   const i = ayahIndex(surah, ayah);
   const showUr = mode === 'ur' || mode === 'all';
@@ -143,6 +152,20 @@ export const AyahRow = memo(function AyahRow({
         )}
         {marked && <Ionicons name="bookmark" size={15} color={t.goldText} />}
         <View style={{ flex: 1 }} />
+        {onTafseer && (
+          <Pressable
+            onPress={() => onTafseer(surah, ayah)}
+            hitSlop={6}
+            accessibilityLabel={tafOpen ? 'Hide tafseer' : 'Show tafseer'}
+            style={[styles.tafBtn, { backgroundColor: tafOpen ? t.header : t.activeBg, borderColor: tafOpen ? t.header : t.line }]}
+          >
+            <Ionicons name="book-outline" size={14} color={tafOpen ? t.gold : t.green} />
+            <Text style={[styles.tafBtnText, { color: tafOpen ? t.headerText : t.green }]} maxFontSizeMultiplier={1.3}>
+              Tafseer
+            </Text>
+            <Ionicons name={tafOpen ? 'chevron-up' : 'chevron-down'} size={13} color={tafOpen ? t.gold : t.green} />
+          </Pressable>
+        )}
         <Ionicons name="ellipsis-horizontal" size={18} color={t.muted} />
       </View>
       <Text style={[styles.arabic, { color: t.text }]}>{q.ar[i]}</Text>
@@ -157,9 +180,92 @@ export const AyahRow = memo(function AyahRow({
           <Text style={[styles.english, { color: t.text }]}>{q.en[i]}</Text>
         </View>
       )}
+      {tafOpen && <TafseerPanel t={t} surah={surah} ayah={ayah} lang={tafLang} onLang={onTafLang} />}
     </Pressable>
   );
 });
+
+/** The tafseer of one ayah, exactly as published, in Urdu, English or both. */
+function TafseerPanel({
+  t,
+  surah,
+  ayah,
+  lang,
+  onLang,
+}: {
+  t: Theme;
+  surah: number;
+  ayah: number;
+  lang: TafseerLang;
+  onLang?: (l: TafseerLang) => void;
+}) {
+  const [ready, setReady] = useState(!!tafseerLoaded());
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    loadTafseer()
+      .then(() => setReady(true))
+      .catch(() => setFailed(true));
+  }, [ready]);
+  const e = ready ? tafseerFor(surah, ayah) : null;
+  const showUr = lang !== 'en';
+  const showEn = lang !== 'ur';
+  return (
+    // onStartShouldSetResponder: taps inside the tafseer don't open the ayah menu
+    <View onStartShouldSetResponder={() => true} style={[styles.taf, { backgroundColor: t.dark ? t.bg : '#F3EEDF', borderColor: t.line }]}>
+      <View style={[styles.tafSeg, { backgroundColor: t.segment }]}>
+        {(['ur', 'en', 'both'] as TafseerLang[]).map((l) => {
+          const on = l === lang;
+          return (
+            <Pressable
+              key={l}
+              onPress={() => onLang?.(l)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              style={[styles.tafSegBtn, on && { backgroundColor: t.header }]}
+            >
+              <Text style={[styles.tafSegText, { color: on ? t.headerText : t.text }]} maxFontSizeMultiplier={1.3}>
+                {l === 'ur' ? 'Urdu' : l === 'en' ? 'English' : 'Both'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {failed ? (
+        <Text style={[styles.tiny, { color: t.muted }]}>Could not open the tafseer. Please try again.</Text>
+      ) : !e ? (
+        <ActivityIndicator color={t.green} />
+      ) : (
+        <>
+          {showUr && (
+            <View style={{ gap: 6 }}>
+              <Text style={[styles.tafLabel, { color: t.goldText }]} maxFontSizeMultiplier={1.3}>
+                TAFSEER · URDU (AS-SA'DI)
+              </Text>
+              {!!e.urNote && (
+                <Text style={[styles.tiny, { color: t.muted }]} maxFontSizeMultiplier={1.3}>
+                  {e.urNote}
+                </Text>
+              )}
+              <Text style={[styles.tafUr, { color: t.text }]}>{e.ur?.text ?? 'No tafseer for this ayah.'}</Text>
+            </View>
+          )}
+          {showEn && (
+            <View style={[{ gap: 6 }, showUr && [styles.trBlock, { borderTopColor: t.line }]]}>
+              <Text style={[styles.tafLabel, { color: t.goldText }]} maxFontSizeMultiplier={1.3}>
+                TAFSEER · ENGLISH (AL-MUKHTASAR)
+              </Text>
+              <Text style={[styles.tafEn, { color: t.text }]}>{e.en ?? 'No tafseer for this ayah.'}</Text>
+            </View>
+          )}
+          <Text style={[styles.tafCredit, { color: t.muted }]} maxFontSizeMultiplier={1.3}>
+            {tafseerCredit(lang)}
+          </Text>
+        </>
+      )}
+    </View>
+  );
+}
 
 function Bismillah({ t, q }: { t: Theme; q: QuranText }) {
   return <Text style={[styles.bismillah, { color: t.green }]}>{q.ar[0].replace(/\s*[۟-ۭۖ-ۜ]+\s*$/, '')}</Text>;
@@ -269,6 +375,18 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
   const mode = app.reading.mode;
   const playingKey = app.ayahPlaying;
   const surahRef = useRef(target.surah);
+  // which ayahs have their tafseer open
+  const [tafOpen, setTafOpen] = useState<Set<string>>(new Set());
+  const toggleTaf = useRef((s: number, a: number) =>
+    setTafOpen((o) => {
+      const k = ayahKey(s, a);
+      const n = new Set(o);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    }),
+  ).current;
+  const setTafLang = (l: TafseerLang) => app.setReading({ tafLang: l });
   surahRef.current = target.surah;
   const saveRef = useRef(app.saveLastRead);
   saveRef.current = app.saveLastRead;
@@ -363,6 +481,10 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
               marked={marks.has(ayahKey(target.surah, a))}
               playing={playingKey === ayahKey(target.surah, a)}
               onPress={app.openAyah}
+              tafOpen={tafOpen.has(ayahKey(target.surah, a))}
+              tafLang={app.reading.tafLang}
+              onTafseer={toggleTaf}
+              onTafLang={setTafLang}
             />
           )}
         />
@@ -591,6 +713,16 @@ const styles = StyleSheet.create({
   modeText: { fontFamily: FONTS.semibold, fontSize: 12 },
   ayah: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 14, gap: 12 },
   trBlock: { borderTopWidth: StyleSheet.hairlineWidth * 2, paddingTop: 12 },
+  tafBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1 },
+  tafBtnText: { fontFamily: FONTS.semibold, fontSize: 12 },
+  taf: { borderRadius: 14, borderWidth: 1, padding: 12, gap: 12, marginHorizontal: -4 },
+  tafSeg: { flexDirection: 'row', padding: 3, borderRadius: 20, gap: 4 },
+  tafSegBtn: { flex: 1, minHeight: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  tafSegText: { fontFamily: FONTS.semibold, fontSize: 12 },
+  tafLabel: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.6 },
+  tafUr: { fontFamily: FONTS.urdu, fontSize: 15, lineHeight: 34, textAlign: 'right', writingDirection: 'rtl' },
+  tafEn: { fontFamily: FONTS.body, fontSize: 14, lineHeight: 22 },
+  tafCredit: { fontFamily: FONTS.body, fontSize: 10.5, lineHeight: 15 },
   ayahTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   num: { minWidth: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   numText: { fontFamily: FONTS.bold, fontSize: 12 },

@@ -1,10 +1,12 @@
-// Tasbeeh counter: tap or swipe on the circle to count, with gentle vibration,
-// preset dhikr with targets, colour themes and today's total. Saved on the phone.
+// Tasbeeh counter: prayer beads on a string. Tap or swipe the beads and one slides across, with a soft
+// click (made by the app, not a recording) and a gentle vibration; a stronger one ends each round.
+// Preset dhikr with targets, colour themes and today's total. Saved on the phone.
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayKey } from '../streak';
 import { FONTS } from '../theme';
@@ -35,11 +37,23 @@ const COLOURS = [
   { name: 'Charcoal', bg: '#24292E', ring: '#F2D58F' },
 ];
 
-type Saved = { preset: string; counts: Record<string, number>; colour: number; customTarget: number; todayKey: string; todayTotal: number };
+type Saved = {
+  preset: string;
+  counts: Record<string, number>;
+  colour: number;
+  customTarget: number;
+  todayKey: string;
+  todayTotal: number;
+  sound: boolean;
+};
 
-const EMPTY: Saved = { preset: 'subhanallah', counts: {}, colour: 0, customTarget: 100, todayKey: '', todayTotal: 0 };
+const EMPTY: Saved = { preset: 'subhanallah', counts: {}, colour: 0, customTarget: 100, todayKey: '', todayTotal: 0, sound: true };
 
-const RING = 236;
+// bead string layout
+const BEAD = 40; // bead size
+const GAP = 4;
+const STEP = BEAD + GAP;
+const STRING_H = 150;
 
 export function TasbeehScreen({ app }: { app: AppCtx }) {
   const insets = useSafeAreaInsets();
@@ -69,14 +83,37 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
   const colour = COLOURS[s.colour] ?? COLOURS[0];
 
   // the latest values for the gesture handler (it is created once)
-  const live = useRef({ preset, target, total });
-  live.current = { preset, target, total };
+  const live = useRef({ preset, target, total, sound: s.sound, quiet: app.playing });
+  live.current = { preset, target, total, sound: s.sound, quiet: app.playing };
+
+  // the click: a tiny sound made by the app; kept silent while a recitation is playing
+  const click = useAudioPlayer(require('../../assets/sounds/bead.wav'));
+  // beads flow with the running total; "+1" floats up on each count
+  const flow = useRef(new Animated.Value(total)).current;
+  const plus = useRef(new Animated.Value(1)).current;
+  const shown = useRef(total);
+  useEffect(() => {
+    if (total === shown.current + 1) {
+      Animated.timing(flow, { toValue: total, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      plus.setValue(0);
+      Animated.timing(plus, { toValue: 1, duration: 650, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    } else flow.setValue(total); // preset changed or reset: jump
+    shown.current = total;
+  }, [total, flow, plus]);
 
   const increment = () => {
     const { preset: p, target: tg, total: tot } = live.current;
     const next = tot + 1;
     if (next % tg === 0) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (live.current.sound && !live.current.quiet) {
+      try {
+        click.seekTo(0)?.catch?.(() => {});
+        click.play();
+      } catch {
+        // no sound is fine
+      }
+    }
     setS((v) => {
       const k = dayKey(new Date());
       const today = v.todayKey === k ? v.todayTotal : 0;
@@ -113,8 +150,6 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
       { cancelable: true },
     );
 
-  const pct = count / target;
-
   return (
     <View style={[styles.root, { backgroundColor: colour.bg, paddingTop: insets.top + 10, paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.top}>
@@ -122,7 +157,14 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
           <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
         </Pressable>
         <Text style={styles.title}>Tasbeeh</Text>
-        <Pressable onPress={reset} accessibilityLabel="Reset count" style={[styles.circle, { marginLeft: 'auto' }]}>
+        <Pressable
+          onPress={() => setS((v) => ({ ...v, sound: !v.sound }))}
+          accessibilityLabel={s.sound ? 'Click sound on. Turn off' : 'Click sound off. Turn on'}
+          style={[styles.circle, { marginLeft: 'auto' }]}
+        >
+          <Ionicons name={s.sound ? 'volume-medium' : 'volume-mute'} size={20} color="#FFFFFF" />
+        </Pressable>
+        <Pressable onPress={reset} accessibilityLabel="Reset count" style={styles.circle}>
           <Ionicons name="refresh" size={20} color="#FFFFFF" />
         </Pressable>
       </View>
@@ -155,16 +197,24 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
       </View>
 
       <View style={styles.tapArea} {...pan.panHandlers} accessible accessibilityRole="button" accessibilityLabel={`Count. ${count} of ${target}`} onAccessibilityTap={increment}>
-        <View style={styles.ringBox}>
-          <ProgressRing pct={pct} colour={colour.ring} target={target} />
-          <View style={styles.center}>
-            <Text style={styles.count}>{count}</Text>
-            <Text style={styles.of}>
-              of {target} · Round {round}
-            </Text>
-          </View>
+        <View style={styles.countBox}>
+          <Text style={styles.count}>
+            {count}
+            <Text style={styles.ofBig}>/{target}</Text>
+          </Text>
+          <Text style={styles.of}>Round {round}</Text>
+          <Animated.Text
+            style={[
+              styles.plus,
+              { color: colour.ring, opacity: plus.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0.6, 0] }) },
+              { transform: [{ translateY: plus.interpolate({ inputRange: [0, 1], outputRange: [0, -34] }) }] },
+            ]}
+          >
+            +1
+          </Animated.Text>
         </View>
-        <Text style={styles.hint}>Tap or swipe on the circle to count</Text>
+        <BeadString flow={flow} total={total} colour={colour.ring} />
+        <Text style={styles.hint}>Tap or swipe the beads to count</Text>
       </View>
 
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
@@ -191,26 +241,32 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
   );
 }
 
-/** A circle of prayer beads that light up as the count grows (one bead per count up to 34, else 50). */
-function ProgressRing({ pct, colour, target }: { pct: number; colour: string; target: number }) {
-  const n = target <= 34 ? target : 50;
-  const lit = Math.round(Math.max(0, Math.min(1, pct)) * n);
-  const bead = n > 34 ? 9 : 12;
+/**
+ * Prayer beads on a string. Counted beads gather on the left, the rest wait on the right, and on each
+ * count the next bead slides across. Positions follow the running total (an Animated value), so the
+ * movement is smooth and runs on the native side.
+ */
+function BeadString({ flow, total, colour }: { flow: Animated.Value; total: number; colour: string }) {
+  const [w, setW] = useState(360);
+  const left = w / 2 - STEP * 0.9 - BEAD / 2; // where the last counted bead rests
+  const right = w / 2 + STEP * 0.9 - BEAD / 2; // where the next bead waits
+  const ids: number[] = [];
+  for (let i = total - 8; i < total + 9; i++) if (i >= 0) ids.push(i);
   return (
-    <View style={{ width: RING, height: RING }}>
-      {Array.from({ length: n }, (_, i) => (
-        <View key={i} style={[StyleSheet.absoluteFill, { alignItems: 'center', transform: [{ rotate: `${(i * 360) / n}deg` }] }]}>
-          <View
-            style={{
-              marginTop: 2,
-              width: bead,
-              height: bead,
-              borderRadius: bead / 2,
-              backgroundColor: i < lit ? colour : 'rgba(255,255,255,0.18)',
-            }}
-          />
-        </View>
-      ))}
+    <View style={styles.string} onLayout={(e) => setW(e.nativeEvent.layout.width)} pointerEvents="none">
+      <View style={[styles.cord, { backgroundColor: colour }]} />
+      {ids.map((i) => {
+        // bead i: on the right while the total is ≤ i, slides across as the total goes from i to i+1, then on the left
+        const x = flow.interpolate({
+          inputRange: [i - 10, i, i + 1, i + 11],
+          outputRange: [right + 10 * STEP, right, left, left - 10 * STEP],
+        });
+        return (
+          <Animated.View key={i} style={[styles.bead, { backgroundColor: colour, transform: [{ translateX: x }] }]}>
+            <View style={styles.shine} />
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }
@@ -229,9 +285,23 @@ const styles = StyleSheet.create({
   targetBtn: { marginTop: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.14)', justifyContent: 'center' },
   targetText: { fontFamily: FONTS.semibold, fontSize: 13, color: '#FFFFFF' },
   tapArea: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  ringBox: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
-  center: { position: 'absolute', alignItems: 'center', gap: 2 },
+  countBox: { alignItems: 'center', gap: 2 },
   count: { fontFamily: FONTS.bold, fontSize: 68, lineHeight: 76, color: '#FFFFFF' },
+  ofBig: { fontFamily: FONTS.semibold, fontSize: 28, color: 'rgba(255,255,255,0.75)' },
+  plus: { position: 'absolute', right: -30, top: 4, fontFamily: FONTS.bold, fontSize: 22 },
+  string: { width: '100%', height: STRING_H, justifyContent: 'center', transform: [{ rotate: '-4deg' }] },
+  cord: { position: 'absolute', left: -20, right: -20, height: 2, opacity: 0.55 },
+  bead: {
+    position: 'absolute',
+    left: 0,
+    width: BEAD,
+    height: BEAD,
+    borderRadius: BEAD / 2,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.25)',
+    elevation: 4,
+  },
+  shine: { position: 'absolute', top: 6, left: 9, width: 12, height: 9, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.45)' },
   of: { fontFamily: FONTS.body, fontSize: 14, color: 'rgba(255,255,255,0.82)' },
   hint: { fontFamily: FONTS.body, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)' },

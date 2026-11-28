@@ -1,6 +1,7 @@
 // What the reader remembers on the phone: where you stopped, ayah bookmarks, the
 // translation view, and whether today's verse card was closed.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { TafseerLang } from './tafseer';
 
 const KEY = 'reading.v1';
 
@@ -11,9 +12,10 @@ export type ReadState = {
   marks: string[]; // bookmarked ayahs, "2:255"
   mode: ReadMode;
   votdHidden: string; // day key ("2026-11-24") the card was closed on
+  tafLang: TafseerLang; // tafseer shown in Urdu, English or both
 };
 
-export const DEFAULT_READ: ReadState = { lastRead: null, marks: [], mode: 'all', votdHidden: '' };
+export const DEFAULT_READ: ReadState = { lastRead: null, marks: [], mode: 'all', votdHidden: '', tafLang: 'both' };
 
 export async function loadReading(): Promise<ReadState> {
   try {
