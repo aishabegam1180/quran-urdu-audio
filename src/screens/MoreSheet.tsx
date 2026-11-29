@@ -7,6 +7,7 @@ import { AppCtx, View as Screen } from '../types';
 
 const ITEMS: { view: Screen | 'reciter'; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { view: 'readhome', label: 'Read Quran', sub: 'Indo-Pak script with Urdu & English', icon: 'book-outline' },
+  { view: 'azkar', label: 'Morning & evening azkar', sub: 'With a counter for each one', icon: 'sunny-outline' },
   { view: 'reciter', label: 'Reciter', sub: 'Urdu, or 10 Arabic reciters with highlighting', icon: 'headset-outline' },
   { view: 'prayer', label: 'Prayer times', sub: 'Today’s times for your city', icon: 'time-outline' },
   { view: 'qibla', label: 'Qibla direction', sub: 'Compass pointing to the Kaaba', icon: 'compass-outline' },

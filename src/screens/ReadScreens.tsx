@@ -19,8 +19,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ayahIndex,
   loadQuran,
+  loadVotd,
   parseRef,
   partRange,
+  VotdText,
   QURAN_FONT,
   quranLoaded,
   QuranText,
@@ -575,13 +577,17 @@ export function AyahSheet({ app }: { app: AppCtx }) {
 
 export function VerseOfDayCard({ app }: { app: AppCtx }) {
   const { t } = app;
-  const { q } = useQuran(1500);
+  // only today's verse is loaded (a small file), not the whole Quran, so the app opens quickly
+  const [list, setList] = useState<VotdText[] | null>(null);
+  useEffect(() => {
+    const id = setTimeout(() => loadVotd().then(setList, () => {}), 600);
+    return () => clearTimeout(id);
+  }, []);
   const v = verseOfDay(app.today);
-  if (!q) return null;
+  const today = list?.[v.day - 1];
+  if (!today || today.r !== v.ref) return null;
   const info = surahInfo(v.surah);
-  const ar = rangeText(q, 'ar', v.surah, v.from, v.to);
-  const ur = rangeText(q, 'ur', v.surah, v.from, v.to);
-  const en = rangeText(q, 'en', v.surah, v.from, v.to);
+  const { ar, ur, en } = today;
   const lang = app.duaLang;
   const playing = !!app.ayahPlaying && app.ayahPlaying.startsWith(`${v.surah}:`) && app.ayahRange === v.ref;
   const share = () =>

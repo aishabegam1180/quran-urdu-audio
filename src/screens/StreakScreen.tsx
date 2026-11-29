@@ -68,8 +68,8 @@ export function StreakScreen({ app }: { app: AppCtx }) {
           <Text style={[styles.note, { color: t.muted }]}>
             {streak.doneToday
               ? 'Today is done. Masha’Allah! Come back tomorrow to keep it going.'
-              : `Listen for ${left} more second${left === 1 ? '' : 's'} today to keep your streak.`}
-            {'\n'}A day counts when you listen to the Quran for at least 1 minute.
+              : `Listen or read for ${left} more second${left === 1 ? '' : 's'} today to keep your streak.`}
+            {'\n'}A day counts by itself, with nothing to tap, when you listen to or read the Quran for 1 minute, finish the morning or evening azkar, or finish a Tasbeeh round.
           </Text>
         </View>
 

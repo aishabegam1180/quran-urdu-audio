@@ -135,8 +135,8 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
             <Ionicons name={app.streak.doneToday ? 'flame' : 'flame-outline'} size={16} color="#F2B54A" />
             <Text style={[styles.streakText, { color: t.headerText }]}>
               {app.streak.current > 0
-                ? `${app.streak.current}-day streak${app.streak.doneToday ? '' : ' · listen 1 min today'}`
-                : 'Start your daily streak · listen 1 min'}
+                ? `${app.streak.current}-day streak${app.streak.doneToday ? '' : ' · 1 min of Quran today'}`
+                : 'Start your daily streak · 1 min of Quran'}
             </Text>
           </Pressable>
         </View>

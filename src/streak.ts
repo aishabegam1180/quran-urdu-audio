@@ -1,4 +1,5 @@
-// Daily streak: a day counts once the person has listened for 1 minute.
+// Daily streak: a day counts by itself (nothing to tap) once the person has listened to or read the
+// Quran for 1 minute, or finished the morning or evening azkar, or finished a Tasbeeh round.
 // Everything is kept on the phone; nothing is sent anywhere.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -64,6 +65,11 @@ export function addListening(s: StreakData, secs: number, now: Date): StreakData
   const next = { ...r, todaySecs, days };
   next.best = Math.max(next.best, currentStreak(next, now));
   return next;
+}
+
+/** Something that counts the whole day at once (azkar finished, a Tasbeeh round finished). */
+export function markDay(s: StreakData, now: Date): StreakData {
+  return addListening(s, GOAL_SECONDS, now);
 }
 
 export function doneToday(s: StreakData, now: Date) {

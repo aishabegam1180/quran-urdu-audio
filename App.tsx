@@ -53,6 +53,7 @@ import {
   Reminder,
   StreakData,
   addListening,
+  GOAL_SECONDS,
   currentStreak,
   doneToday,
   emptyStreak,
@@ -79,6 +80,7 @@ import { SleepSheet } from './src/screens/SleepSheet';
 import { StreakScreen } from './src/screens/StreakScreen';
 import { TasbeehScreen } from './src/screens/TasbeehScreen';
 import { PrayerScreen } from './src/screens/PrayerScreen';
+import { AzkarScreen } from './src/screens/AzkarScreen';
 import { ReciterSheet } from './src/screens/ReciterSheet';
 import { SURAHS, surahInfo } from './src/surahs';
 import { DARK, LIGHT } from './src/theme';
@@ -372,21 +374,30 @@ function Main() {
     return () => sub.remove();
   }, [track, player, status.isLoaded, arabic]);
 
-  // ---- daily streak: count listening time while the Quran is playing ----
+  // ---- daily streak: counts by itself, nothing to tap ----
+  const creditStreak = (secs: number) =>
+    setStreakData((s) => {
+      const now = new Date();
+      const wasDone = doneToday(s, now);
+      const next = addListening(s, secs, now);
+      saveStreak(next);
+      if (!wasDone && doneToday(next, now)) refreshReminders(next); // today is done: skip today's reminder
+      return next;
+    });
+  // listening (the main player, a single ayah or a dua) or reading the Quran with the app open
+  const ayahBusy = !!ayahQueue && (ayahStatus.playing || ayahStatus.isBuffering);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   useEffect(() => {
-    if (!status.playing) return;
-    const id = setInterval(() => {
-      setStreakData((s) => {
-        const now = new Date();
-        const wasDone = doneToday(s, now);
-        const next = addListening(s, STREAK_TICK, now);
-        saveStreak(next);
-        if (!wasDone && doneToday(next, now)) refreshReminders(next); // today is done: skip today's reminder
-        return next;
-      });
-    }, STREAK_TICK * 1000);
+    const sub = AppState.addEventListener('change', (st) => setAppActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  const readingNow = view === 'read' && appActive;
+  const counting = status.playing || ayahBusy || readingNow;
+  useEffect(() => {
+    if (!counting) return;
+    const id = setInterval(() => creditStreak(STREAK_TICK), STREAK_TICK * 1000);
     return () => clearInterval(id);
-  }, [status.playing]);
+  }, [counting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setReminder = async (patch: Partial<Reminder>) => {
     let p = patch;
@@ -910,6 +921,7 @@ function Main() {
     toggleRepeat: () => setRepeat((r) => !r),
     streak: streakInfo,
     setReminder: (patch) => void setReminder(patch),
+    markStreakDay: () => creditStreak(GOAL_SECONDS),
     reminderBlocked,
     openIntro: () => setIntro(true),
     view,
@@ -957,6 +969,8 @@ function Main() {
           <StreakScreen app={app} />
         ) : view === 'prayer' ? (
           <PrayerScreen app={app} />
+        ) : view === 'azkar' ? (
+          <AzkarScreen app={app} />
         ) : (
           <ListScreen app={app} error={error} />
         )}

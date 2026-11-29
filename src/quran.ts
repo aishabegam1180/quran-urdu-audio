@@ -86,6 +86,33 @@ export function loadQuran(): Promise<QuranText> {
   return loading;
 }
 
+/** Today's verse only: a small file of the 365 verses (copied by script from the same Quran text), so the
+ *  home screen does not need to load the whole Quran just to show one verse. */
+export type VotdText = { r: string; ar: string; ur: string; en: string };
+let votd: VotdText[] | null = null;
+let votdLoading: Promise<VotdText[]> | null = null;
+export function loadVotd(): Promise<VotdText[]> {
+  if (votd) return Promise.resolve(votd);
+  if (!votdLoading) {
+    votdLoading = (async () => {
+      const asset = Asset.fromModule(require('../assets/quran/votd.txt'));
+      await asset.downloadAsync();
+      const [list] = await Promise.all([
+        new File(asset.localUri ?? asset.uri).text().then((t) => JSON.parse(t) as VotdText[]),
+        Font.loadAsync({ [QURAN_FONT]: require('../assets/fonts/AlQuranIndoPak.ttf') }),
+      ]);
+      if (list.length !== VOTD.length) throw new Error('Verse list incomplete');
+      votd = list;
+      return list;
+    })().catch((e) => {
+      votdLoading = null;
+      recordError('votd-load', e);
+      throw e;
+    });
+  }
+  return votdLoading;
+}
+
 export function quranLoaded() {
   return loaded;
 }

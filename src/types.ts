@@ -13,7 +13,7 @@ export type Sleep =
   | { kind: 'minutes'; minutes: number; endsAt: number }
   | { kind: 'end' };
 
-export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer';
+export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar';
 
 export type StreakInfo = {
   current: number;
@@ -113,6 +113,8 @@ export type AppCtx = {
   // daily streak
   streak: StreakInfo;
   setReminder: (patch: Partial<Reminder>) => void;
+  /** counts today's streak at once (azkar finished, a Tasbeeh round finished) */
+  markStreakDay: () => void;
   reminderBlocked: boolean;
   openIntro: () => void;
   // navigation

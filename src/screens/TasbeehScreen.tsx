@@ -104,8 +104,10 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
   const increment = () => {
     const { preset: p, target: tg, total: tot } = live.current;
     const next = tot + 1;
-    if (next % tg === 0) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (next % tg === 0) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      app.markStreakDay(); // a finished round counts today's streak
+    } else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     if (live.current.sound && !live.current.quiet) {
       try {
         click.seekTo(0)?.catch?.(() => {});
