@@ -81,6 +81,8 @@ import { StreakScreen } from './src/screens/StreakScreen';
 import { TasbeehScreen } from './src/screens/TasbeehScreen';
 import { PrayerScreen } from './src/screens/PrayerScreen';
 import { AzkarScreen } from './src/screens/AzkarScreen';
+import { ShareSheet } from './src/screens/ShareSheet';
+import { ShareItem } from './src/share';
 import { ReciterSheet } from './src/screens/ReciterSheet';
 import { SURAHS, surahInfo } from './src/surahs';
 import { DARK, LIGHT } from './src/theme';
@@ -165,6 +167,7 @@ function Main() {
   const [listened, setListened] = useState<Set<string>>(new Set());
   const [upNext, setUpNext] = useState<{ i: number; at: number } | null>(null);
   const [reciterSheet, setReciterSheet] = useState(false);
+  const [shareItem, setShareItem] = useState<ShareItem | null>(null);
   const [prayer, setPrayerState] = useState<PrayerSettings>(DEFAULT_PRAYER);
 
   const pendingSeek = useRef<number | null>(null);
@@ -570,6 +573,7 @@ function Main() {
   // ---- Android back button: close sheets first, then go back to the list ----
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (shareItem) return setShareItem(null), true;
       if (reciterSheet) return setReciterSheet(false), true;
       if (menu) return setMenu(false), true;
       if (noteDraft) return setNoteDraft(null), true;
@@ -580,7 +584,7 @@ function Main() {
       return false;
     });
     return () => sub.remove();
-  }, [menu, noteDraft, ayahSheet, sheet, view, reciterSheet]);
+  }, [menu, noteDraft, ayahSheet, sheet, view, reciterSheet, shareItem]);
 
   viewRef.current = view;
 
@@ -922,6 +926,7 @@ function Main() {
     streak: streakInfo,
     setReminder: (patch) => void setReminder(patch),
     markStreakDay: () => creditStreak(GOAL_SECONDS),
+    openShare: (item) => (setAyahSheet(null), setShareItem(item)),
     reminderBlocked,
     openIntro: () => setIntro(true),
     view,
@@ -980,6 +985,7 @@ function Main() {
         <IntroScreen visible={intro} onDone={closeIntro} />
         <AyahSheet app={app} />
         <ReciterSheet app={app} visible={reciterSheet} onClose={() => setReciterSheet(false)} />
+        <ShareSheet t={t} item={shareItem} onClose={() => setShareItem(null)} />
       </ErrorBoundary>
     </View>
   );

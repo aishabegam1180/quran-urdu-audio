@@ -46,11 +46,15 @@ export function DuasScreen({ app }: { app: AppCtx }) {
   }, [filter, q, app.duaFavs]);
 
   const share = (d: Dua) => {
-    const arabic = d.ayahs.map((a) => `${a.pre ? a.pre + ' ' : ''}${a.dua} ﴿${arabicNumber(a.a)}﴾`).join(' ');
-    const parts = [d.title, arabic];
-    if (showUr) parts.push(d.ayahs.map((a) => a.ur).join(' '));
-    if (showEn) parts.push(d.ayahs.map((a) => a.en).join(' '));
-    Share.share({ message: `${parts.join('\n\n')}\n\n— ${duaRef(d)}\n\nShared from Quran Safar – Urdu Tarjuma` }).catch(() => {});
+    app.openShare({
+      kind: 'Dua from the Quran',
+      title: `${d.who}: ${d.title}`,
+      // the full ayah(s), so the dua is shared with its context
+      ar: d.ayahs.map((a) => `${a.pre ? a.pre + ' ' : ''}${a.dua} ﴿${arabicNumber(a.a)}﴾`).join(' '),
+      ur: showUr ? d.ayahs.map((a) => a.ur).join(' ') : undefined,
+      en: showEn ? d.ayahs.map((a) => a.en).join(' ') : undefined,
+      ref: duaRef(d),
+    });
   };
 
   // recite just this dua's ayahs, here on the Duas screen (tap again to stop)

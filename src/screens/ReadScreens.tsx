@@ -31,6 +31,7 @@ import {
   verseOfDay,
 } from '../quran';
 import { ayahKey, ReadMode } from '../reading';
+import { shareText as shareTextOf } from '../share';
 import { loadTafseer, tafseerCredit, tafseerFor, tafseerLoaded, TafseerLang } from '../tafseer';
 import { searchKey, SURAHS, surahInfo } from '../surahs';
 import { FONTS, Theme } from '../theme';
@@ -511,7 +512,8 @@ export function AyahSheet({ app }: { app: AppCtx }) {
   const myNotes = app.notes.filter((n) => n.ayah === key);
   const marked = app.reading.marks.includes(key);
   const playing = app.ayahPlaying === key;
-  const shareText = `${q.ar[i]}\n\n${q.ur[i]}\n\n${q.en[i]}\n\n— ${info.name} ${key}\n(Quran Safar – Urdu Tarjuma)`;
+  const shareItem = { kind: 'From the Quran', ar: q.ar[i], ur: q.ur[i], en: q.en[i], ref: `${info.name} ${key}`, quranFont: true };
+  const shareText = shareTextOf(shareItem);
 
   const actions: { label: string; icon: keyof typeof Ionicons.glyphMap; onPress: () => void; primary?: boolean }[] = [
     {
@@ -528,7 +530,7 @@ export function AyahSheet({ app }: { app: AppCtx }) {
       icon: copied ? 'checkmark' : 'copy-outline',
       onPress: () => Clipboard.setStringAsync(shareText).then(() => setCopied(true), () => {}),
     },
-    { label: 'Share', icon: 'share-social-outline', onPress: () => Share.share({ message: shareText }).catch(() => {}) },
+    { label: 'Share', icon: 'share-social-outline', onPress: () => app.openShare(shareItem) },
   ];
 
   return (
@@ -590,8 +592,7 @@ export function VerseOfDayCard({ app }: { app: AppCtx }) {
   const { ar, ur, en } = today;
   const lang = app.duaLang;
   const playing = !!app.ayahPlaying && app.ayahPlaying.startsWith(`${v.surah}:`) && app.ayahRange === v.ref;
-  const share = () =>
-    Share.share({ message: `Verse of the day\n\n${ar}\n\n${ur}\n\n${en}\n\n— ${info.name} ${v.ref}\n(Quran Safar – Urdu Tarjuma)` }).catch(() => {});
+  const share = () => app.openShare({ kind: 'Verse of the day', ar, ur, en, ref: `${info.name} ${v.ref}`, quranFont: true });
 
   return (
     <View style={[styles.votd, { backgroundColor: t.surface, borderColor: t.line }]} accessibilityLabel="Verse of the day">

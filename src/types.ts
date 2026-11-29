@@ -1,5 +1,6 @@
 import { Bookmark, DuaLang, Note, Track } from './library';
 import { PrayerSettings } from './prayer';
+import { ShareItem } from './share';
 import { ReadState } from './reading';
 import { Reminder } from './streak';
 import { SurahInfo } from './surahs';
@@ -115,6 +116,8 @@ export type AppCtx = {
   setReminder: (patch: Partial<Reminder>) => void;
   /** counts today's streak at once (azkar finished, a Tasbeeh round finished) */
   markStreakDay: () => void;
+  /** opens the share sheet (picture card or text with the app link) */
+  openShare: (item: ShareItem) => void;
   reminderBlocked: boolean;
   openIntro: () => void;
   // navigation
