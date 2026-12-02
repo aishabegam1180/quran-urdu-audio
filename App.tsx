@@ -96,6 +96,9 @@ const KEY_INTRO = 'intro.seen.v1';
 const STREAK_TICK = 5; // seconds of listening counted per tick
 const FADE_SECONDS = 10;
 const KEY_LISTENED = 'listened.v1';
+// where you were with an Arabic reciter (the Urdu place is kept separately, as before)
+const KEY_AR_POS = 'arabicPos.v1';
+type ArPos = { trackId: string; ayah: number };
 
 installCrashHandler();
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -214,6 +217,14 @@ function Main() {
   }, [player]);
 
   // ---- load a track (optionally start at a position / autoplay) ----
+  const arPosRef = useRef<ArPos | null>(null);
+  const saveArPos = (trackId: string, ayah: number) => {
+    arPosRef.current = { trackId, ayah };
+    AsyncStorage.setItem(KEY_AR_POS, JSON.stringify(arPosRef.current)).catch(() => {});
+  };
+  const ayahsStart = (tr: Track, startAyah?: number) =>
+    startAyah ?? partRange(tr.ayahs, surahInfo(tr.surah).ayahs).from;
+
   const loadTrack = useCallback(
     (list: Track[], i: number, startAt = 0, autoplay = true, startAyah?: number) => {
       const tr = list[i];
@@ -252,7 +263,8 @@ function Main() {
             return true;
           }) ?? false;
       if (autoplay) safe('play', () => player.play());
-      saveProgress(tr.id, rec === URDU ? startAt : 0).catch(() => {});
+      if (rec === URDU) saveProgress(tr.id, startAt).catch(() => {});
+      else saveArPos(tr.id, ayahsStart(tr, startAyah));
     },
     [player, label, applySpeed],
   );
@@ -274,7 +286,18 @@ function Main() {
       setTracks(list);
       setError(null);
       setDownloaded(new Set(list.filter((x) => fileExists(x)).map((x) => x.id)));
-      const p = await loadProgress();
+      const [p, ap] = await Promise.all([
+        loadProgress(),
+        AsyncStorage.getItem(KEY_AR_POS)
+          .then((v) => (v ? (JSON.parse(v) as ArPos) : null))
+          .catch(() => null),
+      ]);
+      arPosRef.current = ap;
+      if (reciterRef.current !== URDU && ap) {
+        // an Arabic reciter: continue from the ayah you were on
+        const i = list.findIndex((x) => x.id === ap.trackId);
+        if (i >= 0) return loadTrack(list, i, 0, false, ap.ayah);
+      }
       const i = p ? list.findIndex((x) => x.id === p.trackId) : -1;
       if (p && i >= 0) loadTrack(list, i, p.position, false); // ready to continue; one tap on Play
     };
@@ -500,6 +523,7 @@ function Main() {
     if (arabic && arabic.i + 1 < arabic.list.length) {
       const k = arabic.i + 1;
       setArabic({ ...arabic, i: k });
+      saveArPos(tr.id, arabic.list[k]);
       safe('ayah-next', () => {
         player.replace({ uri: ayahAudioUrl(tr.surah, arabic.list[k], reciter) });
         applySpeed();
@@ -803,8 +827,19 @@ function Main() {
     updateSettings({ reciter: rec });
     if (index != null) {
       const wasPlaying = status.playing;
-      const keepAyah = arabicAyah ?? undefined;
-      loadTrack(tracks, index, 0, wasPlaying, rec === URDU ? undefined : keepAyah);
+      const tr = tracks[index];
+      if (rec === URDU) {
+        // back to Urdu: continue from your Urdu place in this part, if you had one
+        loadProgress()
+          .then((p) => loadTrack(tracks, index, p && p.trackId === tr.id ? p.position : 0, wasPlaying))
+          .catch(() => loadTrack(tracks, index, 0, wasPlaying));
+      } else {
+        // another Arabic reciter keeps the same ayah; coming from Urdu, continue from your last Arabic ayah in this part
+        const ap = arPosRef.current;
+        const ayah = arabicAyah ?? (ap && ap.trackId === tr.id ? ap.ayah : undefined);
+        if (reciter === URDU && status.isLoaded && !arabic) saveProgress(tr.id, status.currentTime).catch(() => {});
+        loadTrack(tracks, index, 0, wasPlaying, ayah);
+      }
     }
   };
 
