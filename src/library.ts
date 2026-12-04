@@ -142,6 +142,18 @@ export function isDownloaded(t: Track) {
   }
 }
 
+/** Which of these tracks are saved on the phone: one look at the folder instead of one check per file
+ *  (much quicker when the app opens). */
+export function downloadedIds(list: Track[]): Set<string> {
+  try {
+    if (!audioDir.exists) return new Set();
+    const names = new Set(audioDir.list().filter((f): f is File => f instanceof File).map((f) => f.name));
+    return new Set(list.filter((t) => names.has(t.file)).map((t) => t.id));
+  } catch {
+    return new Set(list.filter((t) => isDownloaded(t)).map((t) => t.id));
+  }
+}
+
 /** Plays from the phone if downloaded, otherwise streams from the internet. */
 export function sourceFor(t: Track) {
   return isDownloaded(t) ? localFile(t).uri : AUDIO_BASE + t.file;

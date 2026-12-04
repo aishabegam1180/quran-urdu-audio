@@ -3,7 +3,7 @@
 // Swipe left (or tap "Quran text") to read along; with an Arabic reciter the ayah being recited is highlighted.
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text as RNText, TextProps, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text as RNText, TextProps, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatTime } from '../library';
 import { surahInfo } from '../surahs';
@@ -138,7 +138,7 @@ export function PlayerScreen({ app }: { app: AppCtx }) {
       <View style={styles.times}>
         <Text style={[styles.time, { color: t.muted }]}>{ar ? `Ayah ${ar.ayah}` : formatTime(app.currentTime)}</Text>
         <Text style={[styles.time, { color: t.muted }]}>
-          {app.buffering && app.playing
+          {(app.buffering && app.playing) || app.waiting
             ? 'Loading…'
             : ar
               ? `${ar.n - ar.i - 1} ayah${ar.n - ar.i - 1 === 1 ? '' : 's'} left`
@@ -156,7 +156,11 @@ export function PlayerScreen({ app }: { app: AppCtx }) {
           accessibilityLabel={app.playing ? 'Pause' : 'Play'}
           style={[styles.play, { backgroundColor: t.playBg }]}
         >
-          <Ionicons name={app.playing ? 'pause' : 'play'} size={34} color={t.playIcon} style={app.playing ? null : { marginLeft: 4 }} />
+          {app.waiting ? (
+            <ActivityIndicator size="large" color={t.playIcon} />
+          ) : (
+            <Ionicons name={app.playing ? 'pause' : 'play'} size={34} color={t.playIcon} style={app.playing ? null : { marginLeft: 4 }} />
+          )}
         </Pressable>
         <Ctrl icon="play-forward" label={ar ? 'Next ayah' : 'Forward 10 seconds'} num={ar ? '' : '10'} color={t.ctrl} onPress={() => app.skip(10)} size={30} />
         <Ctrl icon="play-skip-forward" label="Next part" color={t.ctrl} onPress={() => app.go(1)} size={26} />

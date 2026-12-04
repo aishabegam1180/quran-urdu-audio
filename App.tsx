@@ -26,7 +26,7 @@ import {
   Track,
   download,
   formatMB,
-  isDownloaded as fileExists,
+  downloadedIds,
   loadBookmarks,
   loadDuaFavs,
   loadNotes,
@@ -98,6 +98,7 @@ const FADE_SECONDS = 10;
 const KEY_LISTENED = 'listened.v1';
 // where you were with an Arabic reciter (the Urdu place is kept separately, as before)
 const KEY_AR_POS = 'arabicPos.v1';
+const KEY_REMINDERS_DAY = 'remindersRefreshed.v1'; // the day reminders were last re-planned
 type ArPos = { trackId: string; ayah: number };
 
 installCrashHandler();
@@ -178,6 +179,30 @@ function Main() {
   const askedNotif = useRef(false);
   const speedRef = useRef(1);
   const lockScreenOn = useRef(false);
+  const lockMeta = useRef({ title: 'Quran Safar', artist: '', albumTitle: 'Quran Safar' });
+  // register lock-screen controls once, when something plays; afterwards only change the title
+  const ensureLockScreen = useCallback(() => {
+    if (lockScreenOn.current) return void safe('lockscreen-update', () => player.updateLockScreenMetadata(lockMeta.current));
+    lockScreenOn.current =
+      safe('lockscreen', () => {
+        player.setActiveForLockScreen(true, lockMeta.current, {
+          showSeekBackward: true,
+          showSeekForward: true,
+          seekBackwardIntervalSeconds: SKIP_SECONDS,
+          seekForwardIntervalSeconds: SKIP_SECONDS,
+        });
+        return true;
+      }) ?? false;
+  }, [player]);
+  // the last surah, prepared a moment after the app opens (see startup)
+  const startupLoad = useRef<((autoplay: boolean) => void) | null>(null);
+  const runStartupLoad = (autoplay: boolean) => {
+    const f = startupLoad.current;
+    startupLoad.current = null;
+    f?.(autoplay);
+  };
+  // Play was tapped and the sound has not started yet (shows a small loading circle on the Play button)
+  const [wantPlay, setWantPlay] = useState(false);
   speedRef.current = settings.speed;
   const reciter = isArabic(settings.reciter) ? settings.reciter : URDU;
   const reciterRef = useRef(reciter);
@@ -229,6 +254,7 @@ function Main() {
     (list: Track[], i: number, startAt = 0, autoplay = true, startAyah?: number) => {
       const tr = list[i];
       if (!tr) return;
+      startupLoad.current = null; // a surah chosen now replaces the one waiting to be prepared at startup
       setIndex(i);
       setUpNext(null);
       lastSaved.current = Date.now();
@@ -248,25 +274,17 @@ function Main() {
       }
       safe('volume', () => (player.volume = 1));
       applySpeed();
-      const meta = { title: label(tr), artist: reciterLabel(rec), albumTitle: 'Quran Safar' };
-      // register lock-screen controls once; afterwards only change the title
-      if (lockScreenOn.current) safe('lockscreen-update', () => player.updateLockScreenMetadata(meta));
-      else
-        lockScreenOn.current =
-          safe('lockscreen', () => {
-            player.setActiveForLockScreen(true, meta, {
-              showSeekBackward: true,
-              showSeekForward: true,
-              seekBackwardIntervalSeconds: SKIP_SECONDS,
-              seekForwardIntervalSeconds: SKIP_SECONDS,
-            });
-            return true;
-          }) ?? false;
-      if (autoplay) safe('play', () => player.play());
+      lockMeta.current = { title: label(tr), artist: reciterLabel(rec), albumTitle: 'Quran Safar' };
+      // lock-screen controls are set up only when something actually plays (not when the app opens)
+      if (autoplay || lockScreenOn.current) ensureLockScreen();
+      if (autoplay) {
+        setWantPlay(true);
+        safe('play', () => player.play());
+      }
       if (rec === URDU) saveProgress(tr.id, startAt).catch(() => {});
       else saveArPos(tr.id, ayahsStart(tr, startAyah));
     },
-    [player, label, applySpeed],
+    [player, label, applySpeed, ensureLockScreen],
   );
 
   // ---- startup: show the saved surah list at once, refresh it quietly in the background ----
@@ -285,7 +303,7 @@ function Main() {
     const showList = async (list: Track[]) => {
       setTracks(list);
       setError(null);
-      setDownloaded(new Set(list.filter((x) => fileExists(x)).map((x) => x.id)));
+      setDownloaded(downloadedIds(list));
       const [p, ap] = await Promise.all([
         loadProgress(),
         AsyncStorage.getItem(KEY_AR_POS)
@@ -293,13 +311,24 @@ function Main() {
           .catch(() => null),
       ]);
       arPosRef.current = ap;
+      // Get the last surah ready to continue, but only once the screen is up and the app has settled,
+      // so opening the app stays smooth. Tapping Play before that prepares it at once.
+      let ready: ((autoplay: boolean) => void) | null = null;
+      let at = -1;
       if (reciterRef.current !== URDU && ap) {
         // an Arabic reciter: continue from the ayah you were on
-        const i = list.findIndex((x) => x.id === ap.trackId);
-        if (i >= 0) return loadTrack(list, i, 0, false, ap.ayah);
+        at = list.findIndex((x) => x.id === ap.trackId);
+        if (at >= 0) ready = (play) => loadTrack(list, at, 0, play, ap.ayah);
       }
-      const i = p ? list.findIndex((x) => x.id === p.trackId) : -1;
-      if (p && i >= 0) loadTrack(list, i, p.position, false); // ready to continue; one tap on Play
+      if (!ready && p) {
+        at = list.findIndex((x) => x.id === p.trackId);
+        if (at >= 0) ready = (play) => loadTrack(list, at, p.position, play);
+      }
+      if (ready) {
+        setIndex(at); // shows "Continue listening" straight away
+        startupLoad.current = ready;
+        setTimeout(() => runStartupLoad(false), 2000);
+      }
     };
 
     // a newer list from the internet: swap it in without disturbing what is playing
@@ -308,7 +337,7 @@ function Main() {
       if (JSON.stringify(old) === JSON.stringify(fresh)) return;
       const curId = indexRef.current != null ? old[indexRef.current]?.id : undefined;
       setTracks(fresh);
-      setDownloaded(new Set(fresh.filter((x) => fileExists(x)).map((x) => x.id)));
+      setDownloaded(downloadedIds(fresh));
       if (curId) {
         const ni = fresh.findIndex((x) => x.id === curId);
         setIndex(ni >= 0 ? ni : null);
@@ -333,7 +362,17 @@ function Main() {
         .then((v) => v && setPrayerState({ ...DEFAULT_PRAYER, ...JSON.parse(v) }))
         .catch(() => {});
       setStreakData(st);
-      refreshReminders(st); // keeps the next two weeks of reminders scheduled
+      // keeps the next two weeks of reminders scheduled: once a day is enough, and not while the app is opening
+      setTimeout(() => {
+        const day = new Date().toDateString();
+        AsyncStorage.getItem(KEY_REMINDERS_DAY)
+          .then((d) => {
+            if (d === day) return;
+            refreshReminders(st);
+            AsyncStorage.setItem(KEY_REMINDERS_DAY, day).catch(() => {});
+          })
+          .catch(() => {});
+      }, 5000);
       if (!seenIntro) setIntro(true);
       setSettings(s);
       speedRef.current = s.speed;
@@ -496,6 +535,14 @@ function Main() {
       safe('ayah-stop', () => ayahPlayer.pause());
     }
   }, [status.playing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the loading circle on Play: off once the sound starts, and never longer than 25 s (e.g. no internet)
+  useEffect(() => {
+    if (status.playing) return setWantPlay(false);
+    if (!wantPlay) return;
+    const id = setTimeout(() => setWantPlay(false), 25000);
+    return () => clearTimeout(id);
+  }, [status.playing, wantPlay]);
   const ayahPlaying =
     track && arabicAyah != null && mainBusy
       ? ayahKey(track.surah, arabicAyah)
@@ -628,10 +675,18 @@ function Main() {
 
   const playPause = () => {
     if (ayahQueue) stopAyah();
+    ensureNotifPermission();
+    if (startupLoad.current) return runStartupLoad(true); // tapped before the last surah was prepared
     if (upNext) return loadTrack(tracks, upNext.i, 0, true);
     if (!track) return void (tracks.length && loadTrack(tracks, 0));
-    ensureNotifPermission();
-    safe('playpause', () => (status.playing ? player.pause() : player.play()));
+    if (status.playing || wantPlay) {
+      setWantPlay(false);
+      safe('pause', () => player.pause());
+    } else {
+      ensureLockScreen();
+      setWantPlay(true);
+      safe('play', () => player.play());
+    }
   };
 
   const skip = (delta: number) => {
@@ -658,8 +713,13 @@ function Main() {
   const pick = (i: number) => {
     ensureNotifPermission();
     if (ayahQueue) stopAyah();
-    if (i === index) {
-      if (!status.playing) safe('play', () => player.play());
+    if (startupLoad.current && i === index) runStartupLoad(true);
+    else if (i === index) {
+      if (!status.playing) {
+        ensureLockScreen();
+        setWantPlay(true);
+        safe('play', () => player.play());
+      }
     } else loadTrack(tracks, i, 0, true);
     setView('player');
   };
@@ -747,6 +807,8 @@ function Main() {
     ensureNotifPermission();
     if (i === index && status.isLoaded && !arabic) {
       safe('seek', () => player.seekTo(position)?.catch?.(() => {}));
+      ensureLockScreen();
+      setWantPlay(true);
       safe('play', () => player.play());
     } else loadTrack(tracks, i, position, true);
     setView('player');
@@ -892,6 +954,7 @@ function Main() {
     prayer,
     setPrayer,
     buffering: status.isBuffering,
+    waiting: wantPlay && !status.playing,
     label,
     partLabel: (tr) => `Part ${tr.part}`,
     ayahText,

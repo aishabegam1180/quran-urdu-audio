@@ -36,6 +36,7 @@ export type AppCtx = {
   currentTime: number;
   duration: number;
   buffering: boolean;
+  waiting: boolean; // Play tapped, sound not started yet (show a loading circle)
   /** set while an Arabic-only reciter plays the part ayah by ayah */
   arabicPos: { i: number; n: number; ayah: number } | null;
   goAyah: (k: number) => void;

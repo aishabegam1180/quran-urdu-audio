@@ -41,7 +41,7 @@ export function PrayerScreen({ app }: { app: AppCtx }) {
       if (perm.status !== 'granted') throw new Error('perm');
       const pos =
         (await Location.getLastKnownPositionAsync({ maxAge: 24 * 3600_000 })) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
       const { latitude: lat, longitude: lng } = pos.coords;
       // name it after a listed city within 40 km; nothing is looked up online
       const near = CITIES.map((c) => ({ c, d: km(lat, lng, c.lat, c.lng) })).sort((x, y) => x.d - y.d)[0];

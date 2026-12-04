@@ -4,7 +4,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAudioPlayer } from 'expo-audio';
-import * as Haptics from 'expo-haptics';
+import { done, tick } from '../haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -105,9 +105,9 @@ export function TasbeehScreen({ app }: { app: AppCtx }) {
     const { preset: p, target: tg, total: tot } = live.current;
     const next = tot + 1;
     if (next % tg === 0) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      done();
       app.markStreakDay(); // a finished round counts today's streak
-    } else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    } else tick();
     if (live.current.sound && !live.current.quiet) {
       try {
         click.seekTo(0)?.catch?.(() => {});

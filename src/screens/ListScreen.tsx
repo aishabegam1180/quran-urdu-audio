@@ -415,7 +415,11 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
               accessibilityLabel={app.playing ? 'Pause' : 'Play'}
               style={[styles.miniPlay, { backgroundColor: t.gold }]}
             >
-              <Ionicons name={app.playing ? 'pause' : 'play'} size={20} color={t.onGold} style={app.playing ? null : { marginLeft: 2 }} />
+              {app.waiting ? (
+                <ActivityIndicator size="small" color={t.onGold} />
+              ) : (
+                <Ionicons name={app.playing ? 'pause' : 'play'} size={20} color={t.onGold} style={app.playing ? null : { marginLeft: 2 }} />
+              )}
             </Pressable>
           </View>
           <View style={[styles.miniBar, { backgroundColor: t.headerLine }]}>

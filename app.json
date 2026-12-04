@@ -19,7 +19,11 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.aishabegam.quranurduaudio",
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -47,7 +51,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Quran Safar uses your location only on the Qibla screen, on your phone, to point towards the Kaaba. It is never sent anywhere.",
+          "locationWhenInUsePermission": "Quran Safar uses your approximate location, only on your phone, for prayer times and the Qibla direction. It is never sent anywhere.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "isAndroidBackgroundLocationEnabled": false,

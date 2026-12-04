@@ -1,7 +1,7 @@
 // Qibla compass: uses the phone's location (only on this screen, never sent anywhere)
 // and its compass to point towards the Kaaba.
 import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { done } from '../haptics';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, AppState, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -70,7 +70,7 @@ export function QiblaScreen({ app }: { app: AppCtx }) {
         const pos =
           (await Location.getLastKnownPositionAsync({ maxAge: 6 * 3600_000 })) ??
           (await Promise.race([
-            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
             new Promise<null>((resolve) => setTimeout(() => resolve(null), 15000)),
           ]));
         if (cancelled) return;
@@ -171,7 +171,7 @@ export function QiblaScreen({ app }: { app: AppCtx }) {
     const h = heading ?? 0;
     const diff = ((((state.bearing - h) % 360) + 540) % 360) - 180;
     const aligned = heading != null && Math.abs(diff) <= 4;
-    if (aligned && !wasAligned.current) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (aligned && !wasAligned.current) done();
     wasAligned.current = aligned;
     const status =
       heading == null

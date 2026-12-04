@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer } from 'expo-audio';
 import * as Font from 'expo-font';
-import * as Haptics from 'expo-haptics';
+import { done as buzzDone, tick } from '../haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -61,8 +61,8 @@ export function AzkarScreen({ app }: { app: AppCtx }) {
     const next = { ...saved, day: today, [part]: { ...counts, [z.id]: nn } };
     store(next);
     const complete = nn >= z.count;
-    if (complete) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (complete) buzzDone();
+    else tick();
     if (!app.playing) {
       try {
         click.seekTo(0)?.catch?.(() => {});
