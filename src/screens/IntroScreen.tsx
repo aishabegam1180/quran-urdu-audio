@@ -1,4 +1,4 @@
-// Short welcome shown once on first launch (and again from About): 4 cards with Skip.
+// Short welcome shown once on first launch (and again from About): 6 cards with Skip.
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,23 +10,33 @@ import { HeaderPattern } from '../ui';
 const STEPS: { title: string; text: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   {
     title: 'Listen with Urdu translation',
-    text: `All 114 surahs by ${RECITERS_FULL}, with Urdu by ${TRANSLATOR}. Tap any surah to start.`,
+    text: `All 114 surahs by ${RECITERS_FULL}, with Urdu by ${TRANSLATOR} after every ayah. Or choose one of 10 Arabic reciters, with each ayah highlighted.`,
     icon: 'headset-outline',
   },
   {
-    title: 'Listen offline',
-    text: 'Tap the download icon next to a surah once. After that it plays anywhere, even without internet.',
-    icon: 'download-outline',
+    title: 'Read and understand',
+    text: 'Read in Indo-Pak script with Urdu and English. Tap Tafseer under any ayah, or listen to the tafseer of a whole surah in Urdu.',
+    icon: 'book-outline',
   },
   {
-    title: 'Save your place',
-    text: 'Bookmark the exact moment, write notes, and carry on from where you stopped.',
-    icon: 'bookmark-outline',
+    title: 'Duas, azkar and tasbeeh',
+    text: 'Duas from the Quran, morning and evening azkar with a counter for each, and a tasbeeh for your dhikr.',
+    icon: 'hand-left-outline',
   },
   {
-    title: 'More in the menu',
-    text: 'Tap the menu at the top to read the Quran in Indo-Pak script, and for Duas, Qibla, Tasbeeh and your daily streak.',
-    icon: 'menu',
+    title: 'Prayer times and Qibla',
+    text: 'Today’s prayer times for your city, the Qibla direction and the Islamic date.',
+    icon: 'time-outline',
+  },
+  {
+    title: 'A little every day',
+    text: 'One minute of listening or reading a day keeps your streak. Download a surah to listen offline, and bookmark where you stopped.',
+    icon: 'flame-outline',
+  },
+  {
+    title: 'Share the good',
+    text: 'Share an ayah or a dua as a picture with its meaning. Everything else is in the menu at the top.',
+    icon: 'share-social-outline',
   },
 ];
 

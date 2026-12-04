@@ -1,14 +1,32 @@
-// About Quran Safar: mission, what we offer, promise, credits, email and share.
+// About Quran Safar: mission, what's inside, promise, about me, email and share; all credits folded under one button.
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_VERSION, FEEDBACK_EMAIL, INSTALL_LINK, PRIVACY_URL } from '../config';
+import { TAFSEER_AUDIO_CREDIT } from '../tafseerAudio';
 import { FONTS } from '../theme';
 import { AppCtx } from '../types';
+
+// Every source used in the app, with its credit (shown under "Sources & credits")
+const CREDITS: [string, string][] = [
+  ['Quran recitation with Urdu translation', 'Shaykh Abdur Rahman Al-Sudais and Shaykh Saud Al-Shuraim, with the Urdu translation by Fateh Muhammad Jalandhari after every ayah'],
+  [
+    'Arabic reciters',
+    "Mishary Rashid Alafasy, Abdur-Rahman As-Sudais, Sa'ud Ash-Shuraym, Maher Al-Muaiqly, Mahmoud Khalil Al-Husary, Mohamed Siddiq Al-Minshawi, Abdul Basit Abdus-Samad, Abu Bakr Ash-Shaatree, Ahmed ibn Ali Al-Ajamy and Hani Ar-Rifai. Audio from the Islamic Network (alquran.cloud); the verse of the day uses the same audio",
+  ],
+  ['Quran text and font', 'Indo-Pak text and font by Ayman Siddiqui and R. Siddiqua (QuranWBW.com and Quran.com). Urdu translation by Fateh Muhammad Jalandhari and English translation by Saheeh International (via Tanzil.net)'],
+  ["Tafseer to read", "Urdu: Tafsir as-Sa'di, from QuranEnc.com (version 1.0.0). English: Al-Mukhtasar fi Tafsir al-Quran, Tafsir Center for Quranic Studies (tafsir.net), CC BY 4.0. Shown exactly as published"],
+  ['Tafseer audio', TAFSEER_AUDIO_CREDIT],
+  ['Duas from the Quran', 'Indo-Pak text as above. Which ayahs are duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (tanzil.net). Urdu by Fateh Muhammad Jalandhari, English by Saheeh International'],
+  ['Morning and evening azkar', "From Hisn al-Muslim by Sa'id al-Qahtani, via the open 'Morning and Evening Adhkar DB', © 2024 Seen Arabic (MIT licence)"],
+  ['Prayer times', 'Calculated on your phone with the open-source adhan library (Karachi method, Hanafi Asr)'],
+];
 
 export function AboutScreen({ app }: { app: AppCtx }) {
   const { t } = app;
   const insets = useSafeAreaInsets();
+  const [credits, setCredits] = useState(false);
 
   const shareApp = () =>
     Share.share({
@@ -36,20 +54,17 @@ export function AboutScreen({ app }: { app: AppCtx }) {
             To help every Urdu-speaking Muslim listen to the Holy Quran and understand its message anytime, anywhere, even without internet.
           </Text>
         </Section>
-        <Section t={t} title="WHAT WE OFFER">
+        <Section t={t} title="WHAT'S INSIDE">
           {[
-            'Complete Quran recitation by Shaykh Abdur Rahman Al-Sudais and Shaykh Saud Al-Shuraim',
-            'Urdu translation by Fateh Muhammad Jalandhari after every ayah',
-            '55 duas from the Quran, with Arabic text from Tanzil.net, Urdu translation by Fateh Muhammad Jalandhari and English translation by Saheeh International',
-            'Read the Quran in Indo-Pak script, with the Indo-Pak text and font by Ayman Siddiqui and R. Siddiqua (QuranWBW.com and Quran.com), Urdu by Fateh Muhammad Jalandhari and English by Saheeh International (via Tanzil.net)',
-            'Ten Arabic reciters, ayah by ayah, with the ayah being recited highlighted: Mishary Rashid Alafasy, Abdur-Rahman As-Sudais, Sa\'ud Ash-Shuraym, Maher Al-Muaiqly, Mahmoud Khalil Al-Husary, Mohamed Siddiq Al-Minshawi, Abdul Basit Abdus-Samad, Abu Bakr Ash-Shaatree, Ahmed ibn Ali Al-Ajamy and Hani Ar-Rifai (audio from the Islamic Network, alquran.cloud). The verse of the day uses the same audio',
-            'Prayer times calculated on your phone with the open-source adhan library (Karachi method, Hanafi Asr)',
-            "Tafseer to read: Urdu – Tafsir as-Sa'di, from QuranEnc.com (version 1.0.0); English – Al-Mukhtasar fi Tafsir al-Quran, Tafsir Center for Quranic Studies (tafsir.net), CC BY 4.0. Shown exactly as published",
-            "Morning and evening azkar from Hisn al-Muslim by Sa'id al-Qahtani, via the open 'Morning and Evening Adhkar DB', © 2024 Seen Arabic (MIT licence)",
-            'Offline listening, bookmarks, notes, Qibla direction, Tasbeeh, a daily streak and the Islamic date',
-          ].map((line) => (
+            ['headset-outline', 'Listen to the whole Quran with Urdu translation after every ayah, or choose one of 10 Arabic reciters'],
+            ['book-outline', 'Read in Indo-Pak script with Urdu and English, and the tafseer in Urdu and English'],
+            ['mic-outline', 'Tafseer audio: Tafseer Ibn Kathir in Urdu, surah by surah'],
+            ['hand-left-outline', 'Duas from the Quran, morning and evening azkar, and tasbeeh'],
+            ['time-outline', 'Prayer times, Qibla direction and the Islamic date'],
+            ['flame-outline', 'Offline listening, bookmarks, notes, a daily streak and sharing'],
+          ].map(([icon, line]) => (
             <View key={line} style={styles.bullet}>
-              <Text style={[styles.p, { color: t.goldText }]}>•</Text>
+              <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={16} color={t.goldText} style={{ marginTop: 2 }} />
               <Text style={[styles.p, { color: t.text, flex: 1 }]}>{line}</Text>
             </View>
           ))}
@@ -120,6 +135,27 @@ export function AboutScreen({ app }: { app: AppCtx }) {
           <Text style={[styles.btnText, { color: t.text }]}>How to use the app</Text>
         </Pressable>
 
+        <Pressable
+          onPress={() => setCredits((c) => !c)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: credits }}
+          style={[styles.btn, { flex: 0, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, alignSelf: 'stretch' }]}
+        >
+          <Ionicons name="library-outline" size={18} color={t.text} />
+          <Text style={[styles.btnText, { color: t.text }]}>Sources & credits</Text>
+          <Ionicons name={credits ? 'chevron-up' : 'chevron-down'} size={16} color={t.muted} />
+        </Pressable>
+        {credits && (
+          <View style={[styles.credits, { backgroundColor: t.surface, borderColor: t.line }]}>
+            {CREDITS.map(([what, who]) => (
+              <View key={what} style={{ gap: 2 }}>
+                <Text style={[styles.creditWhat, { color: t.goldText }]}>{what}</Text>
+                <Text style={[styles.small, { color: t.text }]}>{who}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
         <Text
           onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}
           accessibilityRole="link"
@@ -162,5 +198,7 @@ const styles = StyleSheet.create({
   star: { position: 'absolute', width: 11, height: 11, borderWidth: 1.3 },
   duaBox: { marginTop: 4, padding: 14, borderRadius: 14, borderWidth: 1, gap: 6 },
   duaRef: { fontFamily: FONTS.semibold, fontSize: 12 },
-  small: { fontFamily: FONTS.body, fontSize: 12, lineHeight: 16 },
+  small: { fontFamily: FONTS.body, fontSize: 12, lineHeight: 17 },
+  credits: { padding: 14, borderRadius: 14, borderWidth: 1, gap: 12 },
+  creditWhat: { fontFamily: FONTS.semibold, fontSize: 12 },
 });

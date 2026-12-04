@@ -94,7 +94,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const SKIP_SECONDS = 10;
-const KEY_INTRO = 'intro.seen.v1';
+const KEY_INTRO = 'intro.seen.v2'; // v2 (1.8): everyone sees the new welcome cards once
 const STREAK_TICK = 5; // seconds of listening counted per tick
 const FADE_SECONDS = 10;
 const KEY_LISTENED = 'listened.v1';
