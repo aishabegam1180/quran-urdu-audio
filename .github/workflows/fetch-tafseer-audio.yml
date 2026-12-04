@@ -1,0 +1,60 @@
+# Data only (the app is not changed): reads the file lists of two Urdu tafseer audio collections
+# on the Internet Archive (names, lengths, sizes) and checks that a file really plays from there.
+# Nothing is downloaded or copied; the app plays the files online from archive.org.
+#   Tafsir Ibn Kathir (Urdu, tr. Maulana Muhammad Junagarhi), audio by Urdu Books Audio / Islamic Audio Books
+#   Ma'ariful Quran (Mufti Muhammad Shafi), only for reference until permission is confirmed
+name: fetch-tafseer-audio
+on:
+  workflow_dispatch:
+  push:
+    branches: [update-c]
+    paths: ['.github/workflows/fetch-tafseer-audio.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Read the file lists
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python3 - 2>&1 <<'PY' | tee tafseer-audio-log.txt
+          import json, time, urllib.request, urllib.parse
+          UA = {"User-Agent": "Mozilla/5.0"}
+          def get(u):
+              for k in range(5):
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60) as r:
+                          return json.load(r)
+                  except Exception as e:
+                      print("retry", u, e); time.sleep(3 + k * 3)
+              raise SystemExit("failed " + u)
+          out = {}
+          for ident in ["Tafsir-ibne-kaseer-kathir-urdu-----audio-mp3-hq", "maarifulquran-urdu-audio"]:
+              d = get(f"https://archive.org/metadata/{ident}")
+              m = d.get("metadata", {})
+              files = []
+              for f in d.get("files", []):
+                  n = f["name"]
+                  if not n.lower().endswith(".mp3"): continue
+                  files.append({"name": n, "length": f.get("length"), "size": f.get("size"), "source": f.get("source"), "format": f.get("format")})
+              files.sort(key=lambda f: f["name"])
+              out[ident] = {"title": m.get("title"), "creator": m.get("creator"), "uploader": m.get("uploader"),
+                            "licenseurl": m.get("licenseurl"), "rights": m.get("rights"), "date": m.get("addeddate"),
+                            "description": m.get("description"), "files": files}
+              print(ident, "mp3 files:", len(files))
+              for f in files[:5] + files[-3:]: print("  ", f["name"], f["length"], f["size"], f["format"], f["source"])
+              if files:
+                  u = f"https://archive.org/download/{ident}/" + urllib.parse.quote(files[1]["name"])
+                  req = urllib.request.Request(u, headers={**UA, "Range": "bytes=0-1023"})
+                  with urllib.request.urlopen(req, timeout=60) as r:
+                      print("  play check:", r.status, r.headers.get("Content-Type"), r.headers.get("Content-Range"), r.geturl()[:120])
+          json.dump(out, open("tafseer_audio.json", "w"), ensure_ascii=False, indent=1)
+          PY
+          ls -la tafseer_audio.json | tee -a tafseer-audio-log.txt
+      - name: Save
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload data -R "$GITHUB_REPOSITORY" --clobber tafseer-audio-log.txt $(ls tafseer_audio.json 2>/dev/null)
