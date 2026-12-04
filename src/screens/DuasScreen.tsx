@@ -1,10 +1,14 @@
-// Duas from the Quran: full ayahs (Tanzil text, unchanged) with the dua words
-// highlighted, Jalandhari's Urdu translation, categories, search, favourites, share.
+// Duas from the Quran: full ayahs in the Indo-Pak script (the same text as the reading page) with the
+// dua words highlighted, Jalandhari's Urdu translation, categories, search, favourites, share.
+// Where the dua starts in each ayah comes from the Uthmani (Tanzil) list: the Indo-Pak ayah is split after
+// the same number of words. A script checked that both texts have the same words for every dua ayah and
+// that the words on each side of the split match. Until the Indo-Pak text has loaded, the Uthmani text shows.
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { arabicNumber, Dua, DUA_CATEGORIES, DUAS } from '../duas';
+import { arabicNumber, Dua, DuaAyah, DUA_CATEGORIES, DUAS } from '../duas';
+import { ayahIndex, loadQuran, QURAN_FONT, QuranText } from '../quran';
 import { surahInfo } from '../surahs';
 import { FONTS } from '../theme';
 import { AppCtx } from '../types';
@@ -23,11 +27,36 @@ export function duaRef(d: Dua) {
   return `${surahInfo(d.s).name} ${d.s}:${first}${last !== first ? `–${last}` : ''}`;
 }
 
+// a "word" is a group of letters; pause marks standing on their own are not words
+const LETTER = /[\u0621-\u064A\u0671-\u06D3\u06D5\u06FA-\u06FC]/;
+const wordCount = (s: string) => s.split(/\s+/).filter((w) => LETTER.test(w)).length;
+
+/** The Indo-Pak ayah split into [before the dua, the dua], after as many words as the Uthmani `pre`. */
+function splitIndoPak(line: string, a: DuaAyah): [string, string] {
+  const n = a.pre ? wordCount(a.pre) : 0;
+  if (!n) return ['', line];
+  const toks = line.split(' ');
+  let seen = 0;
+  let i = 0;
+  for (; i < toks.length; i++) {
+    if (!LETTER.test(toks[i])) continue;
+    if (seen === n) break;
+    seen++;
+  }
+  return [toks.slice(0, i).join(' '), toks.slice(i).join(' ')];
+}
+
 export function DuasScreen({ app }: { app: AppCtx }) {
   const { t } = app;
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
+  const [quran, setQuran] = useState<QuranText | null>(null);
+  useEffect(() => {
+    loadQuran().then(setQuran, () => {}); // on failure the Uthmani text stays
+  }, []);
+  const parts = (d: Dua, a: DuaAyah): [string, string] =>
+    quran ? splitIndoPak(quran.ar[ayahIndex(d.s, a.a)], a) : [a.pre, a.dua];
 
   const lang = app.duaLang;
   const showUr = lang !== 'en';
@@ -50,7 +79,8 @@ export function DuasScreen({ app }: { app: AppCtx }) {
       kind: 'Dua from the Quran',
       title: `${d.who}: ${d.title}`,
       // the full ayah(s), so the dua is shared with its context
-      ar: d.ayahs.map((a) => `${a.pre ? a.pre + ' ' : ''}${a.dua} ﴿${arabicNumber(a.a)}﴾`).join(' '),
+      ar: d.ayahs.map((a) => `${parts(d, a).filter(Boolean).join(' ')} ﴿${arabicNumber(a.a)}﴾`).join(' '),
+      quranFont: !!quran,
       ur: showUr ? d.ayahs.map((a) => a.ur).join(' ') : undefined,
       en: showEn ? d.ayahs.map((a) => a.en).join(' ') : undefined,
       ref: duaRef(d),
@@ -74,14 +104,17 @@ export function DuasScreen({ app }: { app: AppCtx }) {
           <Text style={[styles.title, { color: t.text }]}>{d.title}</Text>
           <Text style={[styles.ref, { color: t.goldText, backgroundColor: t.segment }]}>{duaRef(d)}</Text>
         </View>
-        <Text style={[styles.ar, { color: t.muted }]}>
-          {d.ayahs.map((a) => (
-            <Text key={a.a}>
-              {a.pre ? `${a.pre} ` : ''}
-              <Text style={{ color: t.dark ? t.gold : t.green }}>{a.dua}</Text>
-              <Text style={{ color: t.goldText }}>{` ﴿${arabicNumber(a.a)}﴾ `}</Text>
-            </Text>
-          ))}
+        <Text style={[styles.ar, quran && styles.arIndoPak, { color: t.muted }]}>
+          {d.ayahs.map((a) => {
+            const [pre, dua] = parts(d, a);
+            return (
+              <Text key={a.a}>
+                {pre ? `${pre} ` : ''}
+                <Text style={{ color: t.dark ? t.gold : t.green }}>{dua}</Text>
+                <Text style={{ color: t.goldText }}>{` ﴿${arabicNumber(a.a)}﴾ `}</Text>
+              </Text>
+            );
+          })}
         </Text>
         {showUr && (
           <View style={[styles.trBlock, { borderTopColor: t.line }]}>
@@ -179,7 +212,7 @@ export function DuasScreen({ app }: { app: AppCtx }) {
         data={list}
         keyExtractor={(d) => d.id}
         renderItem={card}
-        extraData={[app.duaFavs, t, lang, app.ayahRange, app.ayahPlaying]}
+        extraData={[app.duaFavs, t, lang, app.ayahRange, app.ayahPlaying, quran]}
         initialNumToRender={4}
         windowSize={5}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 + insets.bottom, gap: 12 }}
@@ -192,7 +225,8 @@ export function DuasScreen({ app }: { app: AppCtx }) {
         }
         ListFooterComponent={
           <Text style={[styles.credit, { color: t.muted }]}>
-            Arabic text: Tanzil Project (
+            Arabic text: Indo-Pak script, the same as the reading page (QuranWBW.com and Quran.com) · Which ayahs are
+            duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (
             <Text style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL('https://tanzil.net').catch(() => {})}>
               tanzil.net
             </Text>
@@ -216,6 +250,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontFamily: FONTS.bold, fontSize: 14, lineHeight: 20 },
   ref: { fontFamily: FONTS.semibold, fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
   ar: { fontFamily: FONTS.arabic, fontSize: 22, lineHeight: 44, textAlign: 'right', writingDirection: 'rtl' },
+  arIndoPak: { fontFamily: QURAN_FONT, fontSize: 25, lineHeight: 54 },
   ur: { fontFamily: FONTS.urdu, fontSize: 14, lineHeight: 34, textAlign: 'right', writingDirection: 'rtl' },
   en: { fontFamily: FONTS.body, fontSize: 14, lineHeight: 21 },
   trBlock: { borderTopWidth: StyleSheet.hairlineWidth * 2, paddingTop: 10 },
