@@ -33,6 +33,7 @@ import {
 import { ayahKey, ReadMode } from '../reading';
 import { shareText as shareTextOf } from '../share';
 import { loadTafseer, tafseerCredit, tafseerFor, tafseerLoaded, TafseerLang } from '../tafseer';
+import { TAFSEER_AUDIO_ON } from '../tafseerAudio';
 import { searchKey, SURAHS, surahInfo } from '../surahs';
 import { FONTS, Theme } from '../theme';
 import { AppCtx } from '../types';
@@ -464,7 +465,22 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
           keyExtractor={(a) => String(a)}
           extraData={`${mode}|${playingKey}|${app.notes.length}|${app.reading.marks.length}`}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 30, gap: 16 }}
-          ListHeaderComponent={showsBismillah(target.surah) ? <Bismillah t={t} q={q} /> : undefined}
+          ListHeaderComponent={
+            <View>
+              {TAFSEER_AUDIO_ON && (
+                <Pressable
+                  onPress={() => app.openTafseerAudio(target.surah)}
+                  accessibilityLabel="Listen to the tafseer of this surah"
+                  style={[styles.tafPill, { backgroundColor: t.surface, borderColor: t.line }]}
+                >
+                  <Ionicons name="mic-outline" size={15} color={t.green} />
+                  <Text style={[styles.tafPillText, { color: t.green }]}>Listen to the tafseer of this surah</Text>
+                  <Text style={[styles.tafPillSub, { color: t.muted }]}>Ibn Kathir · Urdu</Text>
+                </Pressable>
+              )}
+              {showsBismillah(target.surah) ? <Bismillah t={t} q={q} /> : null}
+            </View>
+          }
           initialNumToRender={8}
           windowSize={9}
           onViewableItemsChanged={onViewable}
@@ -709,6 +725,9 @@ export function PlayerTextPage({ app }: { app: AppCtx }) {
 }
 
 const styles = StyleSheet.create({
+  tafPill: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, marginTop: 4, marginBottom: 6 },
+  tafPillText: { fontFamily: FONTS.semibold, fontSize: 13 },
+  tafPillSub: { fontFamily: FONTS.body, fontSize: 11 },
   root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 },
   small: { fontFamily: FONTS.body, fontSize: 13 },

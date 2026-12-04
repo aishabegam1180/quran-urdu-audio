@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RECITERS } from '../config';
 import { Track, formatTime } from '../library';
 import { SavedList } from './SavedScreen';
-import { JUZ, searchKey } from '../surahs';
+import { JUZ, searchKey, surahInfo } from '../surahs';
 import { VerseOfDayCard } from './ReadScreens';
 import { FONTS } from '../theme';
 import { AppCtx, Part, SurahGroup } from '../types';
@@ -427,11 +427,30 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
           </View>
         </Pressable>
       )}
+
+      {/* the tafseer audio is playing: a small bar to get back to it */}
+      {(app.taf.playing || app.taf.waiting) && app.taf.now && (
+        <Pressable
+          onPress={() => app.openTafseerAudio()}
+          accessibilityLabel="Tafseer playing. Open tafseer audio"
+          style={[styles.tafBar, { backgroundColor: t.surface, borderColor: t.gold, bottom: 14 + insets.bottom + (app.track ? miniH + 8 : 0) }]}
+        >
+          <EqBars color={t.green} playing={app.taf.playing} size={14} />
+          <Text style={[styles.tafText, { color: t.text }]} numberOfLines={1}>
+            Tafseer · {app.taf.now.n ? surahInfo(app.taf.now.n).name : 'Introduction'}
+          </Text>
+          <Pressable onPress={app.tafToggle} accessibilityLabel="Pause tafseer" hitSlop={8}>
+            <Ionicons name="pause" size={18} color={t.goldText} />
+          </Pressable>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  tafBar: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, elevation: 6, maxWidth: 320 },
+  tafText: { fontFamily: FONTS.semibold, fontSize: 13, flexShrink: 1 },
   root: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' },
   inner: { width: '100%', maxWidth: MAX_W, alignSelf: 'center' },

@@ -1,12 +1,14 @@
-// The ☰ More menu: Read Quran, Reciter, Prayer times, Qibla, Tasbeeh, Duas, Streak, Notes, Saved, Feedback, About.
+// The ☰ More menu: Read Quran, Tafseer audio, Azkar, Reciter, Prayer times, Qibla, Tasbeeh, Duas, Streak, Notes, Saved, Feedback, About.
 import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAFSEER_AUDIO_ON } from '../tafseerAudio';
 import { FONTS } from '../theme';
 import { AppCtx, View as Screen } from '../types';
 
 const ITEMS: { view: Screen | 'reciter'; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { view: 'readhome', label: 'Read Quran', sub: 'Indo-Pak script with Urdu & English', icon: 'book-outline' },
+  { view: 'tafseer', label: 'Tafseer audio', sub: 'Tafseer Ibn Kathir in Urdu, surah by surah', icon: 'mic-outline' },
   { view: 'azkar', label: 'Morning & evening azkar', sub: 'With a counter for each one', icon: 'sunny-outline' },
   { view: 'reciter', label: 'Reciter', sub: 'Urdu, or 10 Arabic reciters with highlighting', icon: 'headset-outline' },
   { view: 'prayer', label: 'Prayer times', sub: 'Today’s times for your city', icon: 'time-outline' },
@@ -29,12 +31,13 @@ export function MoreSheet({ app, visible, onClose }: { app: AppCtx; visible: boo
       <View style={[styles.sheet, { backgroundColor: t.sheet, paddingBottom: insets.bottom + 18 }]}>
         <View style={[styles.handle, { backgroundColor: t.line }]} />
         <ScrollView style={{ maxHeight: 620 }} contentContainerStyle={{ gap: 2 }} showsVerticalScrollIndicator={false}>
-        {ITEMS.map((it) => (
+        {ITEMS.filter((it) => it.view !== 'tafseer' || TAFSEER_AUDIO_ON).map((it) => (
           <Pressable
             key={it.view}
             onPress={() => {
               onClose();
               if (it.view === 'reciter') app.openReciters();
+              else if (it.view === 'tafseer') app.openTafseerAudio();
               else app.navigate(it.view);
             }}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.activeBg }]}

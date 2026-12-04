@@ -81,6 +81,8 @@ import { StreakScreen } from './src/screens/StreakScreen';
 import { TasbeehScreen } from './src/screens/TasbeehScreen';
 import { PrayerScreen } from './src/screens/PrayerScreen';
 import { AzkarScreen } from './src/screens/AzkarScreen';
+import { TafseerAudioScreen } from './src/screens/TafseerAudioScreen';
+import { loadTafseerPos, saveTafseerPos, TafseerFile, TafseerPos, tafseerUrl } from './src/tafseerAudio';
 import { ShareSheet } from './src/screens/ShareSheet';
 import { ShareItem } from './src/share';
 import { ReciterSheet } from './src/screens/ReciterSheet';
@@ -138,6 +140,10 @@ function Main() {
   // a second, small player for single ayahs (Mishary) from the reader and the verse of the day
   const ayahPlayer = useAudioPlayer(null, { updateInterval: 250 });
   const ayahStatus = useAudioPlayerStatus(ayahPlayer);
+  // a third player for the long tafseer recordings (Tafseer audio screen)
+  const tafPlayer = useAudioPlayer(null, { updateInterval: 500 });
+  const tafStatus = useAudioPlayerStatus(tafPlayer);
+  const tafActive = useRef(false); // the tafseer player holds the lock-screen controls
   const scheme = useColorScheme();
 
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -182,6 +188,12 @@ function Main() {
   const lockMeta = useRef({ title: 'Quran Safar', artist: '', albumTitle: 'Quran Safar' });
   // register lock-screen controls once, when something plays; afterwards only change the title
   const ensureLockScreen = useCallback(() => {
+    if (tafActive.current) {
+      // the Quran is starting: stop the tafseer and take the lock-screen controls back
+      safe('taf-pause', () => tafPlayer.pause());
+      tafActive.current = false;
+      lockScreenOn.current = false;
+    }
     if (lockScreenOn.current) return void safe('lockscreen-update', () => player.updateLockScreenMetadata(lockMeta.current));
     lockScreenOn.current =
       safe('lockscreen', () => {
@@ -193,7 +205,7 @@ function Main() {
         });
         return true;
       }) ?? false;
-  }, [player]);
+  }, [player, tafPlayer]);
   // the last surah, prepared a moment after the app opens (see startup)
   const startupLoad = useRef<((autoplay: boolean) => void) | null>(null);
   const runStartupLoad = (autoplay: boolean) => {
@@ -457,7 +469,7 @@ function Main() {
     return () => sub.remove();
   }, []);
   const readingNow = view === 'read' && appActive;
-  const counting = status.playing || ayahBusy || readingNow;
+  const counting = status.playing || ayahBusy || readingNow || tafStatus.playing;
   useEffect(() => {
     if (!counting) return;
     const id = setInterval(() => creditStreak(STREAK_TICK), STREAK_TICK * 1000);
@@ -509,6 +521,7 @@ function Main() {
   };
   const playAyahs = (surah: number, from: number, to: number, rangeId?: string) => {
     if (status.playing) safe('pause-for-ayah', () => player.pause());
+    if (tafStatus.playing) safe('taf-pause-for-ayah', () => tafPlayer.pause());
     const list = Array.from({ length: to - from + 1 }, (_, k) => from + k);
     setAyahQueue({ surah, list, i: 0, range: rangeId ?? `${surah}:${from}` });
     safe('ayah-play', () => {
@@ -651,6 +664,7 @@ function Main() {
       if (ayahSheet) return setAyahSheet(null), true;
       if (sheet) return setSheet(false), true;
       if (view === 'read') return setView('readhome'), true;
+      if (view === 'tafseer') return setView(tafFrom.current), true;
       if (view !== 'list') return setView('list'), true;
       return false;
     });
@@ -658,6 +672,122 @@ function Main() {
   }, [menu, noteDraft, ayahSheet, sheet, view, reciterSheet, shareItem]);
 
   viewRef.current = view;
+
+  // ---- tafseer audio (Ibn Kathir, one long recording per surah) ----
+  const [tafNow, setTafNow] = useState<TafseerFile | null>(null);
+  const [tafPos, setTafPos] = useState<TafseerPos>({ last: null, pos: {} });
+  const tafPosRef = useRef(tafPos);
+  const [tafSpeed, setTafSpeedState] = useState(1);
+  const [tafWant, setTafWant] = useState(false);
+  const [tafFocus, setTafFocus] = useState<number | null>(null);
+  const tafFrom = useRef<Screen>('list');
+  const tafSeekTo = useRef<number | null>(null);
+  const tafSaved = useRef(0);
+  useEffect(() => {
+    loadTafseerPos().then((p) => {
+      tafPosRef.current = p;
+      setTafPos(p);
+    });
+  }, []);
+  const storeTafPos = (n: number, sec: number) => {
+    const next = { last: n, pos: { ...tafPosRef.current.pos, [n]: Math.max(0, Math.floor(sec)) } };
+    tafPosRef.current = next;
+    setTafPos(next);
+    saveTafseerPos(next);
+  };
+  const tafLock = (f: TafseerFile) =>
+    safe('taf-lock', () => {
+      tafPlayer.setActiveForLockScreen(
+        true,
+        { title: f.n ? `Tafseer: ${surahInfo(f.n).name}` : 'Tafseer: Introduction', artist: 'Tafseer Ibn Kathir (Urdu)', albumTitle: 'Quran Safar' },
+        { showSeekBackward: true, showSeekForward: true, seekBackwardIntervalSeconds: SKIP_SECONDS, seekForwardIntervalSeconds: SKIP_SECONDS },
+      );
+      tafActive.current = true;
+      lockScreenOn.current = false; // the Quran player registers again when it next plays
+    });
+  const stopQuranForTafseer = () => {
+    if (ayahQueue) stopAyah();
+    startupLoad.current = null;
+    setWantPlay(false);
+    if (status.playing) safe('pause-for-tafseer', () => player.pause());
+  };
+  const playTafseer = (f: TafseerFile) => {
+    if (tafNow?.n === f.n && tafStatus.isLoaded) return tafToggle();
+    stopQuranForTafseer();
+    if (tafNow && tafStatus.isLoaded) storeTafPos(tafNow.n, tafStatus.currentTime);
+    setTafNow(f);
+    const at = tafPosRef.current.pos[f.n] ?? 0;
+    tafSeekTo.current = at > 5 ? at : null;
+    safe('taf-replace', () => tafPlayer.replace({ uri: tafseerUrl(f) }));
+    safe('taf-speed', () => {
+      tafPlayer.shouldCorrectPitch = true;
+      tafPlayer.setPlaybackRate(tafSpeed);
+    });
+    tafLock(f);
+    setTafWant(true);
+    safe('taf-play', () => tafPlayer.play());
+    storeTafPos(f.n, at);
+  };
+  const tafToggle = () => {
+    if (!tafNow) return;
+    if (tafStatus.playing || tafWant) {
+      setTafWant(false);
+      safe('taf-pause', () => tafPlayer.pause());
+      if (tafStatus.isLoaded) storeTafPos(tafNow.n, tafStatus.currentTime);
+    } else {
+      stopQuranForTafseer();
+      if (!tafActive.current) tafLock(tafNow);
+      setTafWant(true);
+      safe('taf-play', () => tafPlayer.play());
+    }
+  };
+  const tafSkip = (d: number) => {
+    if (!tafStatus.isLoaded) return;
+    const to = Math.min(Math.max(0, tafStatus.currentTime + d), Math.max(0, (tafStatus.duration || Infinity) - 1));
+    safe('taf-skip', () => tafPlayer.seekTo(to)?.catch?.(() => {}));
+  };
+  const tafSeek = (sec: number) => {
+    if (!tafStatus.isLoaded) return;
+    safe('taf-seek', () => tafPlayer.seekTo(Math.max(0, sec))?.catch?.(() => {}));
+    if (tafNow) storeTafPos(tafNow.n, sec);
+  };
+  const setTafSpeed = (r: number) => {
+    setTafSpeedState(r);
+    safe('taf-speed', () => {
+      tafPlayer.shouldCorrectPitch = true;
+      tafPlayer.setPlaybackRate(r);
+    });
+  };
+  // continue where you stopped, once the recording has loaded
+  useEffect(() => {
+    if (!tafStatus.isLoaded || tafSeekTo.current == null) return;
+    const at = tafSeekTo.current;
+    tafSeekTo.current = null;
+    safe('taf-resume', () => tafPlayer.seekTo(at)?.catch?.(() => {}));
+  }, [tafStatus.isLoaded, tafPlayer]);
+  // loading circle; saving the place every 10 s; back to the start at the end
+  useEffect(() => {
+    if (tafStatus.playing) return setTafWant(false);
+    if (!tafWant) return;
+    const id = setTimeout(() => setTafWant(false), 25000);
+    return () => clearTimeout(id);
+  }, [tafStatus.playing, tafWant]);
+  useEffect(() => {
+    if (!tafNow || !tafStatus.playing || tafSeekTo.current != null) return;
+    if (Date.now() - tafSaved.current > 10000) {
+      tafSaved.current = Date.now();
+      storeTafPos(tafNow.n, tafStatus.currentTime);
+    }
+  }, [tafStatus.currentTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tafNow && tafStatus.didJustFinish) storeTafPos(tafNow.n, 0);
+  }, [tafStatus.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active' && tafNow && tafStatus.isLoaded && tafSeekTo.current == null) storeTafPos(tafNow.n, tafPlayer.currentTime);
+    });
+    return () => sub.remove();
+  }, [tafNow, tafStatus.isLoaded, tafPlayer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- keep the date fresh when the app comes back after midnight ----
   useEffect(() => {
@@ -1029,6 +1159,27 @@ function Main() {
     openIntro: () => setIntro(true),
     view,
     navigate: (v) => setView(v),
+    taf: {
+      now: tafNow,
+      playing: tafStatus.playing,
+      waiting: tafWant && !tafStatus.playing,
+      time: tafSeekTo.current ?? tafStatus.currentTime,
+      duration: tafStatus.duration || tafNow?.secs || 0,
+      speed: tafSpeed,
+      pos: tafPos,
+      focus: tafFocus,
+    },
+    playTafseer,
+    tafToggle,
+    tafSkip,
+    tafSeek,
+    setTafSpeed,
+    openTafseerAudio: (n) => {
+      if (view !== 'tafseer') tafFrom.current = view;
+      setTafFocus(n ?? null);
+      setView('tafseer');
+    },
+    closeTafseerAudio: () => setView(tafFrom.current),
     openMenu: () => setMenu(true),
     openPlayer: () => setView('player'),
     closePlayer: () => setView('list'),
@@ -1074,6 +1225,8 @@ function Main() {
           <PrayerScreen app={app} />
         ) : view === 'azkar' ? (
           <AzkarScreen app={app} />
+        ) : view === 'tafseer' ? (
+          <TafseerAudioScreen app={app} />
         ) : (
           <ListScreen app={app} error={error} />
         )}

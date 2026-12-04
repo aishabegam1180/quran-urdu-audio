@@ -4,6 +4,7 @@ import { ShareItem } from './share';
 import { ReadState } from './reading';
 import { Reminder } from './streak';
 import { SurahInfo } from './surahs';
+import { TafseerFile, TafseerPos } from './tafseerAudio';
 import { Theme } from './theme';
 
 export type Part = { track: Track; i: number };
@@ -14,7 +15,7 @@ export type Sleep =
   | { kind: 'minutes'; minutes: number; endsAt: number }
   | { kind: 'end' };
 
-export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar';
+export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar' | 'tafseer';
 
 export type StreakInfo = {
   current: number;
@@ -124,6 +125,24 @@ export type AppCtx = {
   // navigation
   view: View;
   navigate: (v: View) => void;
+  // tafseer audio (Ibn Kathir)
+  taf: {
+    now: TafseerFile | null; // the recording loaded in the tafseer player
+    playing: boolean;
+    waiting: boolean;
+    time: number;
+    duration: number;
+    speed: number;
+    pos: TafseerPos; // where you stopped in each recording
+    focus: number | null; // surah to show first (opened from the reading page)
+  };
+  playTafseer: (f: TafseerFile) => void;
+  tafToggle: () => void;
+  tafSkip: (d: number) => void;
+  tafSeek: (sec: number) => void;
+  setTafSpeed: (r: number) => void;
+  openTafseerAudio: (surah?: number) => void;
+  closeTafseerAudio: () => void;
   openPlayer: () => void;
   closePlayer: () => void;
   openSheet: () => void;
