@@ -298,7 +298,7 @@ export function ReadHomeScreen({ app }: { app: AppCtx }) {
   return (
     <View style={[styles.root, { backgroundColor: t.bg, paddingTop: insets.top + 10 }]}>
       <View style={{ paddingHorizontal: 20, gap: 14 }}>
-        <ScreenHeader t={t} title="Read Quran" subtitle="Indo-Pak script · Urdu & English" onBack={() => app.navigate('list')} />
+        <ScreenHeader t={t} title="Read Quran" subtitle="Arabic · Urdu & English" onBack={() => app.navigate('list')} />
         {last && !query && (
           <Pressable onPress={() => app.openReader(last.surah, last.ayah)} style={[styles.continue, { backgroundColor: t.header }]}>
             <View style={[styles.contIcon, { backgroundColor: 'rgba(212,175,99,0.18)' }]}>

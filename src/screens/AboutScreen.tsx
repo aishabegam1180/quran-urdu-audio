@@ -15,10 +15,10 @@ const CREDITS: [string, string][] = [
     'Arabic reciters',
     "Mishary Rashid Alafasy, Abdur-Rahman As-Sudais, Sa'ud Ash-Shuraym, Maher Al-Muaiqly, Mahmoud Khalil Al-Husary, Mohamed Siddiq Al-Minshawi, Abdul Basit Abdus-Samad, Abu Bakr Ash-Shaatree, Ahmed ibn Ali Al-Ajamy and Hani Ar-Rifai. Audio from the Islamic Network (alquran.cloud); the verse of the day uses the same audio",
   ],
-  ['Quran text and font', 'Indo-Pak text and font by Ayman Siddiqui and R. Siddiqua (QuranWBW.com and Quran.com). Urdu translation by Fateh Muhammad Jalandhari and English translation by Saheeh International (via Tanzil.net)'],
+  ['Quran text and font', 'Quran text and font by Ayman Siddiqui and R. Siddiqua (QuranWBW.com and Quran.com). Urdu translation by Fateh Muhammad Jalandhari and English translation by Saheeh International (via Tanzil.net)'],
   ["Tafseer to read", "Urdu: Tafsir as-Sa'di, from QuranEnc.com (version 1.0.0). English: Al-Mukhtasar fi Tafsir al-Quran, Tafsir Center for Quranic Studies (tafsir.net), CC BY 4.0. Shown exactly as published"],
   ['Tafseer audio', TAFSEER_AUDIO_CREDIT],
-  ['Duas from the Quran', 'Indo-Pak text as above. Which ayahs are duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (tanzil.net). Urdu by Fateh Muhammad Jalandhari, English by Saheeh International'],
+  ['Duas from the Quran', 'Arabic text as above. Which ayahs are duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (tanzil.net). Urdu by Fateh Muhammad Jalandhari, English by Saheeh International'],
   ['Morning and evening azkar', "From Hisn al-Muslim by Sa'id al-Qahtani, via the open 'Morning and Evening Adhkar DB', © 2024 Seen Arabic (MIT licence)"],
   ['Prayer times', 'Calculated on your phone with the open-source adhan library (Karachi method, Hanafi Asr)'],
 ];
@@ -57,7 +57,7 @@ export function AboutScreen({ app }: { app: AppCtx }) {
         <Section t={t} title="WHAT'S INSIDE">
           {[
             ['headset-outline', 'Listen to the whole Quran with Urdu translation after every ayah, or choose one of 10 Arabic reciters'],
-            ['book-outline', 'Read in Indo-Pak script with Urdu and English, and the tafseer in Urdu and English'],
+            ['book-outline', 'Read the Quran with Urdu and English, and the tafseer in Urdu and English'],
             ['mic-outline', 'Tafseer audio: Tafseer Ibn Kathir in Urdu, surah by surah'],
             ['hand-left-outline', 'Duas from the Quran, morning and evening azkar, and tasbeeh'],
             ['time-outline', 'Prayer times, Qibla direction and the Islamic date'],

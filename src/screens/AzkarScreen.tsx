@@ -40,8 +40,8 @@ export function AzkarScreen({ app }: { app: AppCtx }) {
       })
       .catch(() => {});
     Font.loadAsync({ [QURAN_FONT]: require('../../assets/fonts/AlQuranIndoPak.ttf') })
-      .then(() => setFontReady(true))
-      .catch(() => setFontReady(true));
+      .then(() => setFontReady(true)) // every zikr in the same Indo-Pak lettering as the Quran
+      .catch(() => {}); // if the font fails, the plain Arabic style stays
   }, [today]);
 
   const list = useMemo(() => AZKAR.filter((z) => z.time === 'both' || z.time === part), [part]);
@@ -127,7 +127,7 @@ export function AzkarScreen({ app }: { app: AppCtx }) {
           </View>
         </View>
         {z.ar.map((a, i) => (
-          <Text key={i} style={[z.quran && fontReady ? styles.quran : styles.arabic, { color: t.text }]}>
+          <Text key={i} style={[fontReady ? styles.quran : styles.arabic, { color: t.text }]}>
             {a}
           </Text>
         ))}

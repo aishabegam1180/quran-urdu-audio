@@ -225,7 +225,7 @@ export function DuasScreen({ app }: { app: AppCtx }) {
         }
         ListFooterComponent={
           <Text style={[styles.credit, { color: t.muted }]}>
-            Arabic text: Indo-Pak script, the same as the reading page (QuranWBW.com and Quran.com) · Which ayahs are
+            Arabic text: the same as the reading page (QuranWBW.com and Quran.com) · Which ayahs are
             duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (
             <Text style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL('https://tanzil.net').catch(() => {})}>
               tanzil.net

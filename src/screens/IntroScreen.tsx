@@ -15,7 +15,7 @@ const STEPS: { title: string; text: string; icon: keyof typeof Ionicons.glyphMap
   },
   {
     title: 'Read and understand',
-    text: 'Read in Indo-Pak script with Urdu and English. Tap Tafseer under any ayah, or listen to the tafseer of a whole surah in Urdu.',
+    text: 'Read the Quran with Urdu and English. Tap Tafseer under any ayah, or listen to the tafseer of a whole surah in Urdu.',
     icon: 'book-outline',
   },
   {
