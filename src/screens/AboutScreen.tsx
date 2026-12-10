@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { APP_VERSION, FEEDBACK_EMAIL, INSTALL_LINK, PRIVACY_URL } from '../config';
+import { APP_VERSION, FEEDBACK_EMAIL, PLAY_LINK, PRIVACY_URL } from '../config';
 import { TAFSEER_AUDIO_CREDIT } from '../tafseerAudio';
 import { FONTS } from '../theme';
 import { AppCtx } from '../types';
@@ -30,7 +30,7 @@ export function AboutScreen({ app }: { app: AppCtx }) {
 
   const shareApp = () =>
     Share.share({
-      message: `Assalamu alaikum! Listen to the Holy Quran with Urdu translation — free, no ads.\n\nQuran Safar – Urdu Tarjuma (Android):\n${INSTALL_LINK}`,
+      message: `Assalamu alaikum! Listen to the Holy Quran with Urdu translation — free, no ads.\n\nQuran Safar – Urdu Tarjuma on Google Play:\n${PLAY_LINK}`,
     }).catch(() => {});
 
   return (
