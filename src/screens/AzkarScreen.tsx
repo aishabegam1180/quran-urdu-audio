@@ -77,7 +77,14 @@ export function AzkarScreen({ app }: { app: AppCtx }) {
       else {
         // move on to the next one still to do
         const k = list.findIndex((x, i) => i > index && (next[part][x.id] ?? 0) < x.count);
-        if (k >= 0) setTimeout(() => listRef.current?.scrollToIndex({ index: k, animated: true, viewPosition: 0.1 }), 350);
+        if (k >= 0)
+          setTimeout(() => {
+            try {
+              if (k < list.length) listRef.current?.scrollToIndex({ index: k, animated: true, viewPosition: 0.1 });
+            } catch {
+              // the list changed (e.g. Morning/Evening switched): no scroll
+            }
+          }, 350);
       }
     }
   };

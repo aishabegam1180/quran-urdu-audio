@@ -406,15 +406,15 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
     if (!q || !playingKey) return;
     const [s, a] = playingKey.split(':').map(Number);
     if (s !== target.surah || !a) return;
-    listRef.current?.scrollToIndex({ index: a - 1, animated: true, viewPosition: 0.2 });
-  }, [playingKey, q, target.surah]);
+    safeScroll(listRef.current, a - 1, info.ayahs, { animated: true, viewPosition: 0.2 });
+  }, [playingKey, q, target.surah, info.ayahs]);
 
   // jump to the requested ayah once the text is ready
   useEffect(() => {
     if (!q || target.ayah <= 1) return;
-    const id = setTimeout(() => listRef.current?.scrollToIndex({ index: target.ayah - 1, animated: false, viewOffset: 8 }), 60);
+    const id = setTimeout(() => safeScroll(listRef.current, target.ayah - 1, info.ayahs, { animated: false, viewOffset: 8 }), 60);
     return () => clearTimeout(id);
-  }, [q, target.surah, target.ayah]);
+  }, [q, target.surah, target.ayah, info.ayahs]);
 
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
@@ -487,7 +487,7 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
           viewabilityConfig={{ itemVisiblePercentThreshold: 40 }}
           onScrollToIndexFailed={(e) => {
             listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
-            setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, animated: false, viewOffset: 8 }), 120);
+            setTimeout(() => safeScroll(listRef.current, e.index, info.ayahs, { animated: false, viewOffset: 8 }), 120);
           }}
           renderItem={({ item: a }) => (
             <AyahRow
@@ -657,6 +657,21 @@ export function VerseOfDayCard({ app }: { app: AppCtx }) {
   );
 }
 
+/** Scrolls a list to an item only if that item exists (scrolling past the end closes the app). */
+function safeScroll(
+  list: FlatList<number> | null,
+  index: number,
+  count: number,
+  opts: { animated: boolean; viewPosition?: number; viewOffset?: number },
+) {
+  if (!list || !Number.isInteger(index) || index < 0 || index >= count) return;
+  try {
+    list.scrollToIndex({ index, ...opts });
+  } catch {
+    // the list changed in the meantime: staying where we are is fine
+  }
+}
+
 // ---------- Quran text page inside the player ----------
 
 export function PlayerTextPage({ app }: { app: AppCtx }) {
@@ -664,14 +679,18 @@ export function PlayerTextPage({ app }: { app: AppCtx }) {
   const { q, failed, retry } = useQuran();
   const listRef = useRef<FlatList<number>>(null);
   const playingKey = app.ayahPlaying;
-  const partFrom = track ? partRange(track.ayahs, surahInfo(track.surah).ayahs).from : 1;
-  // follow the recitation (Arabic reciters play ayah by ayah)
+  const part = track ? partRange(track.ayahs, surahInfo(track.surah).ayahs) : { from: 1, to: 1 };
+  const partFrom = part.from;
+  const partLen = part.to - part.from + 1;
+  // follow the recitation (Arabic reciters play ayah by ayah). Only ayahs of this part are on the page:
+  // a dua or the verse of the day can play another ayah of the same surah, and the next part can start
+  // a moment before this page changes, so anything outside the part is ignored (it crashed the app before).
   useEffect(() => {
     if (!q || !playingKey || !track) return;
     const [s, a] = playingKey.split(':').map(Number);
-    if (s !== track.surah || a < partFrom) return;
-    listRef.current?.scrollToIndex({ index: a - partFrom, animated: true, viewPosition: 0.2 });
-  }, [playingKey, q, track, partFrom]);
+    if (s !== track.surah) return;
+    safeScroll(listRef.current, a - partFrom, partLen, { animated: true, viewPosition: 0.2 });
+  }, [playingKey, q, track, partFrom, partLen]);
   const counts = useMemo(() => notesCount(app), [app.notes]); // eslint-disable-line react-hooks/exhaustive-deps
   const marks = useMemo(() => new Set(app.reading.marks), [app.reading.marks]);
   if (!track) return null;
@@ -694,7 +713,7 @@ export function PlayerTextPage({ app }: { app: AppCtx }) {
         style={{ marginTop: 10 }}
         onScrollToIndexFailed={(e) => {
           listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
-          setTimeout(() => listRef.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0.2 }), 150);
+          setTimeout(() => safeScroll(listRef.current, e.index, partLen, { animated: true, viewPosition: 0.2 }), 150);
         }}
         extraData={`${app.reading.mode}|${app.ayahPlaying}|${app.notes.length}|${app.reading.marks.length}`}
         contentContainerStyle={{ gap: 16, paddingBottom: 12 }}
