@@ -1,3 +1,4 @@
+# Runs on GitHub macOS runners (they can be busy; a run may wait in the queue).
 # iPhone check (no Apple account needed): builds the iPhone app for the simulator (a virtual iPhone
 # on a Mac), opens it, visits the main screens and saves screenshots + logs to the "ios-preview" release.
 # Nothing is signed and nothing is sent to Apple. The Android app and its builds are not touched.
