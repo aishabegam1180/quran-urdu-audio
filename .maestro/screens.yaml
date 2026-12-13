@@ -55,7 +55,7 @@ appId: com.aishabegam.quranurduaudio
     text: "More"
     optional: true
 - tapOn:
-    text: "Morning \& evening azkar.*"
+    text: "Morning & evening azkar.*"
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
