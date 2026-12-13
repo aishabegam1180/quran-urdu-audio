@@ -60,8 +60,16 @@ jobs:
           xcrun simctl bootstatus "$DEV" -b
           xcrun simctl install "$DEV" "$APP"
           xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          mkdir -p out/shots
+          # first a plain launch, so there is always a screenshot of the app opening
+          xcrun simctl launch "$DEV" com.aishabegam.quranurduaudio || true
+          sleep 30
+          xcrun simctl io "$DEV" screenshot out/shots/00-launch.png || true
+          xcrun simctl terminate "$DEV" com.aishabegam.quranurduaudio || true
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           export PATH="$PATH:$HOME/.maestro/bin"
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+          export MAESTRO_CLI_NO_ANALYTICS=1
           mkdir -p out/shots
           xcrun simctl spawn "$DEV" log stream --level error --predicate 'subsystem CONTAINS "facebook.react" OR process CONTAINS "Quran"' > out/app-errors.log 2>&1 &
           (cd out/shots && maestro --device "$DEV" test ../../.maestro/screens.yaml) 2>&1 | tee out/maestro.log || true
