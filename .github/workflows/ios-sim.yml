@@ -1,0 +1,74 @@
+# iPhone check (no Apple account needed): builds the iPhone app for the simulator (a virtual iPhone
+# on a Mac), opens it, visits the main screens and saves screenshots + logs to the "ios-preview" release.
+# Nothing is signed and nothing is sent to Apple. The Android app and its builds are not touched.
+name: ios-sim
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios]
+    paths-ignore: ['scripts/**', '**.md']
+permissions:
+  contents: write
+concurrency:
+  group: ios-sim
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Make the iPhone project
+        run: |
+          set -o pipefail
+          mkdir -p out
+          npx expo prebuild -p ios --clean 2>&1 | tee out/prebuild.log
+      - name: Build for the virtual iPhone
+        run: |
+          set -o pipefail
+          cd ios
+          WS=$(ls -d *.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace=$WS scheme=$SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ../build \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee ../out/xcodebuild.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" | tail -80
+      - name: Open on a virtual iPhone and take screenshots
+        if: success()
+        run: |
+          APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "app=$APP"
+          DEV=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          names=[x for r,l in d.items() if 'iOS' in r for x in l]
+          pm=[x for x in names if 'Pro Max' in x['name']] or names
+          print(pm[-1]['udid'])")
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          export PATH="$PATH:$HOME/.maestro/bin"
+          mkdir -p out/shots
+          xcrun simctl spawn "$DEV" log stream --level error --predicate 'subsystem CONTAINS "facebook.react" OR process CONTAINS "Quran"' > out/app-errors.log 2>&1 &
+          (cd out/shots && maestro --device "$DEV" test ../../.maestro/screens.yaml) 2>&1 | tee out/maestro.log || true
+          xcrun simctl io "$DEV" screenshot out/shots/99-last.png || true
+          ls -la out/shots
+      - name: Save results
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd out
+          zip -qr ../ios-preview.zip . || true
+          cd ..
+          gh release view ios-preview -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ios-preview -R "$GITHUB_REPOSITORY" --prerelease -t "iPhone preview (simulator)" -n "Screenshots and logs from the virtual iPhone check. Not an app to install."
+          gh release upload ios-preview -R "$GITHUB_REPOSITORY" --clobber ios-preview.zip
