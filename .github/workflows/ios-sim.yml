@@ -74,6 +74,7 @@ jobs:
           xcrun simctl spawn "$DEV" log stream --level error --predicate 'subsystem CONTAINS "facebook.react" OR process CONTAINS "Quran"' > out/app-errors.log 2>&1 &
           (cd out/shots && maestro --device "$DEV" test ../../.maestro/screens.yaml) 2>&1 | tee out/maestro.log || true
           xcrun simctl io "$DEV" screenshot out/shots/99-last.png || true
+          find "$GITHUB_WORKSPACE" -name '[0-9][0-9]-*.png' -not -path '*/out/*' -exec cp {} out/shots/ \; || true
           ls -la out/shots
       - name: Save results
         if: always()
