@@ -17,7 +17,7 @@ const ITEMS: { view: Screen | 'reciter'; label: string; sub: string; icon: keyof
   { view: 'duas', label: 'Duas from the Quran', sub: '55 duas with Urdu & English', icon: 'hand-left-outline' },
   { view: 'streak', label: 'Daily streak', sub: 'Your streak and daily reminder', icon: 'flame-outline' },
   { view: 'notes', label: 'Notes', sub: 'Your reflections on surahs', icon: 'document-text-outline' },
-  { view: 'saved', label: 'Saved', sub: 'Bookmarks with the exact time', icon: 'bookmark-outline' },
+  { view: 'saved', label: 'Saved', sub: 'Favourites, listening moments and ayahs', icon: 'bookmark-outline' },
   { view: 'feedback', label: 'Send feedback', sub: 'Suggestions or problems', icon: 'chatbox-ellipses-outline' },
   { view: 'about', label: 'About Quran Safar', sub: 'Our mission and credits', icon: 'information-circle-outline' },
 ];
