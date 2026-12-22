@@ -128,3 +128,4 @@ appId: com.aishabegam.quranurduaudio
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: 11-surah
+# retry 2026-12-22
