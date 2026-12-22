@@ -376,20 +376,6 @@ export function ReadHomeScreen({ app }: { app: AppCtx }) {
             <Ionicons name="chevron-forward" size={20} color={t.headerText} />
           </Pressable>
         )}
-        {!query && (
-          <Pressable
-            onPress={() => app.openBook()}
-            accessibilityLabel="Open the Quran book view, 15-line pages"
-            style={[styles.goRow, { backgroundColor: t.surface, borderColor: t.line }]}
-          >
-            <Ionicons name="albums-outline" size={22} color={t.green} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.goText, { color: t.text }]}>Quran book view</Text>
-              <Text style={[styles.small, { color: t.muted }]}>15-line pages, like the printed Quran</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={t.muted} />
-          </Pressable>
-        )}
         <View style={[styles.search, { backgroundColor: t.surface, borderColor: t.line }]}>
           <Ionicons name="search" size={18} color={t.muted} />
           <TextInput
@@ -509,13 +495,6 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
               {info.meaning} · {info.ayahs} ayahs
             </Text>
           </View>
-          <Pressable
-            onPress={() => app.openBook(target.surah, 1)}
-            accessibilityLabel="Open this surah in the Quran book view"
-            style={[styles.round, { borderColor: t.headerLine }]}
-          >
-            <Ionicons name="albums-outline" size={19} color={t.gold} />
-          </Pressable>
           <Pressable
             onPress={() =>
               app.track?.surah === target.surah && app.arabicPos ? app.playPause() : app.playSurahFromReader(target.surah)

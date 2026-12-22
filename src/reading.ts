@@ -15,10 +15,9 @@ export type ReadState = {
   tafLang: TafseerLang; // tafseer shown in Urdu, English or both
   favs: number[]; // favourite surahs (numbers), in the order they were added
   translit: boolean; // show the English transliteration under the Arabic
-  bookPage: number; // last page open in the Quran book view (0–609)
 };
 
-export const DEFAULT_READ: ReadState = { lastRead: null, marks: [], mode: 'all', votdHidden: '', tafLang: 'both', favs: [], translit: false, bookPage: 0 };
+export const DEFAULT_READ: ReadState = { lastRead: null, marks: [], mode: 'all', votdHidden: '', tafLang: 'both', favs: [], translit: false };
 
 export async function loadReading(): Promise<ReadState> {
   try {

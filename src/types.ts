@@ -15,7 +15,7 @@ export type Sleep =
   | { kind: 'minutes'; minutes: number; endsAt: number }
   | { kind: 'end' };
 
-export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar' | 'tafseer' | 'book';
+export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar' | 'tafseer';
 
 export type StreakInfo = {
   current: number;
@@ -102,8 +102,6 @@ export type AppCtx = {
   saveLastRead: (surah: number, ayah: number) => void;
   readTarget: { surah: number; ayah: number } | null;
   openReader: (surah: number, ayah?: number) => void;
-  bookTarget: { surah: number; ayah: number } | null;
-  openBook: (surah?: number, ayah?: number) => void;
   playSurahFromReader: (surah: number) => void;
   ayahSheet: { surah: number; ayah: number } | null;
   openAyah: (surah: number, ayah: number) => void;
