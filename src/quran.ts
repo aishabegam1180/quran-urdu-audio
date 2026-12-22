@@ -63,6 +63,28 @@ async function readAsset(mod: number) {
   return text.split('\n');
 }
 
+/** English transliteration (Tanzil.net, en.transliteration), one line per ayah, loaded only when switched on.
+ *  The lines keep the source's own marks: <u>…</u> underlined, <b>…</b> bold, <i>…</i> italic. */
+let translit: string[] | null = null;
+let translitLoading: Promise<string[]> | null = null;
+export function loadTranslit(): Promise<string[]> {
+  if (translit) return Promise.resolve(translit);
+  if (!translitLoading) {
+    translitLoading = readAsset(require('../assets/quran/translit.txt'))
+      .then((l) => {
+        if (l.length < 6236) throw new Error('Transliteration incomplete');
+        translit = l;
+        return l;
+      })
+      .catch((e) => {
+        translitLoading = null;
+        recordError('translit-load', e);
+        throw e;
+      });
+  }
+  return translitLoading;
+}
+
 /** Loads the Quran text and the Indo-Pak font once; later calls return the same result. */
 export function loadQuran(): Promise<QuranText> {
   if (loaded) return Promise.resolve(loaded);

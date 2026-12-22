@@ -70,9 +70,10 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
   );
 
   // only redraw list rows when something they show changes (not on every progress tick)
+  const savedCount = app.bookmarks.length + app.reading.favs.length + app.reading.marks.length;
   const listExtra = useMemo(
-    () => ({ open, index: app.index, playing: app.playing, downloading: app.downloading, isDownloaded: app.isDownloaded, t, listened: app.listened }),
-    [open, app.index, app.playing, app.downloading, app.isDownloaded, t, app.listened],
+    () => ({ open, index: app.index, playing: app.playing, downloading: app.downloading, isDownloaded: app.isDownloaded, t, listened: app.listened, favs: app.reading.favs }),
+    [open, app.index, app.playing, app.downloading, app.isDownloaded, t, app.listened, app.reading.favs],
   );
 
   const pct = app.arabicPos
@@ -207,7 +208,7 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
             >
               <Text style={[styles.pillText, { color: on ? t.pillActiveText : t.text }]}>
                 {label}
-                {label === 'Saved' && app.bookmarks.length ? ` · ${app.bookmarks.length}` : ''}
+                {label === 'Saved' && savedCount ? ` · ${savedCount}` : ''}
               </Text>
             </Pressable>
           );
@@ -259,6 +260,7 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
     const multi = g.parts.length > 1;
     const isOpen = multi && open === g.info.n;
     const playingHere = app.track?.surah === g.info.n;
+    const fav = app.reading.favs.includes(g.info.n);
     const offline = g.parts.filter((p) => app.isDownloaded(p.track)).length;
     const meta = [
       g.info.meaning,
@@ -297,6 +299,13 @@ export function ListScreen({ app, error }: { app: AppCtx; error: string | null }
             </Text>
           </View>
           <Text style={[styles.surahAr, { color: t.green }]}>{g.info.ar}</Text>
+          <Pressable
+            onPress={() => app.toggleFavSurah(g.info.n)}
+            hitSlop={10}
+            accessibilityLabel={fav ? `Remove ${g.info.name} from favourites` : `Add ${g.info.name} to favourites`}
+          >
+            <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? t.gold : t.muted} />
+          </Pressable>
           {multi ? (
             <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={18} color={t.muted} />
           ) : (

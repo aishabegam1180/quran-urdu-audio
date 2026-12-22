@@ -112,6 +112,7 @@ export type AppCtx = {
   ayahRange: string | null; // the range being played, e.g. "94:5-6"
   openAyahNote: (ayahKey: string) => void;
   toggleAyahMark: (ayahKey: string) => void;
+  toggleFavSurah: (surah: number) => void;
   hideVerseOfDay: () => void;
   // daily streak
   streak: StreakInfo;

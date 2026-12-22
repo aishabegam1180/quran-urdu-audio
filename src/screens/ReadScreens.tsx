@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ayahIndex,
   loadQuran,
+  loadTranslit,
   loadVotd,
   parseRef,
   partRange,
@@ -75,6 +76,52 @@ function Loading({ t, failed, retry }: { t: Theme; failed: boolean; retry: () =>
   );
 }
 
+/** Loads the transliteration only while the switch is on. */
+function useTranslit(on: boolean) {
+  const [lines, setLines] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!on || lines) return;
+    let alive = true;
+    loadTranslit()
+      .then((l) => alive && setLines(l))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [on, lines]);
+  return on ? lines : null;
+}
+
+/** One transliteration line, with the source's underline / bold / italic marks. */
+function TranslitText({ t, text }: { t: Theme; text: string }) {
+  const parts: { s: string; u: boolean; b: boolean; i: boolean }[] = [];
+  let u = false;
+  let b = false;
+  let it = false;
+  for (const piece of text.split(/(<\/?[ubi]>)/)) {
+    if (!piece) continue;
+    const m = piece.match(/^<(\/?)([ubi])>$/);
+    if (m) {
+      const open = m[1] === '';
+      if (m[2] === 'u') u = open;
+      else if (m[2] === 'b') b = open;
+      else it = open;
+    } else parts.push({ s: piece, u, b, i: it });
+  }
+  return (
+    <Text style={[styles.translit, { color: t.muted }]}>
+      {parts.map((p, k) => (
+        <Text
+          key={k}
+          style={[p.u && { textDecorationLine: 'underline' }, p.b && { fontFamily: FONTS.semibold }, p.i && { fontStyle: 'italic' }]}
+        >
+          {p.s}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
 const MODES: { id: ReadMode; label: string }[] = [
   { id: 'ar', label: 'Arabic' },
   { id: 'ur', label: '+ Urdu' },
@@ -85,7 +132,9 @@ const MODES: { id: ReadMode; label: string }[] = [
 function ModeSwitch({ app, dark }: { app: AppCtx; dark?: boolean }) {
   const { t } = app;
   const mode = app.reading.mode;
+  const tl = app.reading.translit;
   return (
+    <View style={{ gap: 8 }}>
     <View style={[styles.modes, { backgroundColor: dark ? 'rgba(255,255,255,0.08)' : t.segment }]} accessibilityRole="tablist">
       {MODES.map((m) => {
         const on = m.id === mode;
@@ -102,6 +151,17 @@ function ModeSwitch({ app, dark }: { app: AppCtx; dark?: boolean }) {
         );
       })}
     </View>
+      <Pressable
+        onPress={() => app.setReading({ translit: !tl })}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: tl }}
+        accessibilityLabel="English transliteration"
+        style={[styles.tlChip, { borderColor: dark ? t.headerLine : t.line, backgroundColor: tl ? (dark ? t.gold : t.surface) : 'transparent' }]}
+      >
+        <Ionicons name={tl ? 'checkbox' : 'square-outline'} size={16} color={tl ? (dark ? t.onGold : t.green) : dark ? t.headerMuted : t.muted} />
+        <Text style={[styles.modeText, { color: tl ? (dark ? t.onGold : t.text) : dark ? t.headerText : t.muted }]}>Transliteration (English letters)</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -112,6 +172,7 @@ export const AyahRow = memo(function AyahRow({
   surah,
   ayah,
   mode,
+  tl,
   notes,
   marked,
   playing,
@@ -126,6 +187,7 @@ export const AyahRow = memo(function AyahRow({
   surah: number;
   ayah: number;
   mode: ReadMode;
+  tl?: string; // transliteration line, when switched on
   notes: number;
   marked: boolean;
   playing: boolean;
@@ -173,6 +235,7 @@ export const AyahRow = memo(function AyahRow({
         <Ionicons name="ellipsis-horizontal" size={18} color={t.muted} />
       </View>
       <Text style={[styles.arabic, { color: t.text }]}>{q.ar[i]}</Text>
+      {!!tl && <TranslitText t={t} text={tl} />}
       {/* a clear gap and a thin line between the Arabic, the Urdu and the English */}
       {showUr && (
         <View style={[styles.trBlock, { borderTopColor: t.line }]}>
@@ -370,6 +433,7 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
   const { t } = app;
   const insets = useSafeAreaInsets();
   const { q, failed, retry } = useQuran();
+  const tlLines = useTranslit(app.reading.translit);
   const target = app.readTarget ?? { surah: 1, ayah: 1 };
   const info = surahInfo(target.surah);
   const listRef = useRef<FlatList<number>>(null);
@@ -463,7 +527,7 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
           ref={listRef}
           data={ayahs}
           keyExtractor={(a) => String(a)}
-          extraData={`${mode}|${playingKey}|${app.notes.length}|${app.reading.marks.length}`}
+          extraData={`${mode}|${playingKey}|${app.notes.length}|${app.reading.marks.length}|${tlLines ? 1 : 0}`}
           contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 30, gap: 16 }}
           ListHeaderComponent={
             <View>
@@ -496,6 +560,7 @@ export function ReadSurahScreen({ app }: { app: AppCtx }) {
               surah={target.surah}
               ayah={a}
               mode={mode}
+              tl={tlLines ? tlLines[ayahIndex(target.surah, a)] : undefined}
               notes={counts.get(ayahKey(target.surah, a)) ?? 0}
               marked={marks.has(ayahKey(target.surah, a))}
               playing={playingKey === ayahKey(target.surah, a)}
@@ -677,6 +742,7 @@ function safeScroll(
 export function PlayerTextPage({ app }: { app: AppCtx }) {
   const { t, track } = app;
   const { q, failed, retry } = useQuran();
+  const tlLines = useTranslit(app.reading.translit);
   const listRef = useRef<FlatList<number>>(null);
   const playingKey = app.ayahPlaying;
   const part = track ? partRange(track.ayahs, surahInfo(track.surah).ayahs) : { from: 1, to: 1 };
@@ -715,7 +781,7 @@ export function PlayerTextPage({ app }: { app: AppCtx }) {
           listRef.current?.scrollToOffset({ offset: e.averageItemLength * e.index, animated: false });
           setTimeout(() => safeScroll(listRef.current, e.index, partLen, { animated: true, viewPosition: 0.2 }), 150);
         }}
-        extraData={`${app.reading.mode}|${app.ayahPlaying}|${app.notes.length}|${app.reading.marks.length}`}
+        extraData={`${app.reading.mode}|${app.ayahPlaying}|${app.notes.length}|${app.reading.marks.length}|${tlLines ? 1 : 0}`}
         contentContainerStyle={{ gap: 16, paddingBottom: 12 }}
         initialNumToRender={6}
         windowSize={7}
@@ -732,6 +798,7 @@ export function PlayerTextPage({ app }: { app: AppCtx }) {
             surah={track.surah}
             ayah={a}
             mode={app.reading.mode}
+            tl={tlLines ? tlLines[ayahIndex(track.surah, a)] : undefined}
             notes={counts.get(ayahKey(track.surah, a)) ?? 0}
             marked={marks.has(ayahKey(track.surah, a))}
             playing={app.ayahPlaying === ayahKey(track.surah, a)}
@@ -776,6 +843,8 @@ const styles = StyleSheet.create({
   arabic: { fontFamily: QURAN_FONT, fontSize: 27, lineHeight: 58, textAlign: 'right', writingDirection: 'rtl' },
   urdu: { fontFamily: FONTS.urdu, fontSize: 16, lineHeight: 34, textAlign: 'right', writingDirection: 'rtl' },
   english: { fontFamily: FONTS.body, fontSize: 15, lineHeight: 23 },
+  translit: { fontFamily: FONTS.body, fontSize: 14, lineHeight: 22, marginTop: 6 },
+  tlChip: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1 },
   bismillah: { fontFamily: QURAN_FONT, fontSize: 28, lineHeight: 60, textAlign: 'center', marginVertical: 4 },
   continue: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 20 },
   contIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
