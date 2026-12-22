@@ -510,6 +510,8 @@ function Main() {
   };
   const toggleAyahMark = (key: string) =>
     setReading({ marks: reading.marks.includes(key) ? reading.marks.filter((k) => k !== key) : [...reading.marks, key] });
+  const toggleFavSurah = (n: number) =>
+    setReading({ favs: reading.favs.includes(n) ? reading.favs.filter((k) => k !== n) : [...reading.favs, n] });
   const hideVerseOfDay = () => setReading({ votdHidden: `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}` });
 
   // single-ayah audio: plays the queued ayahs one after another, then stops
@@ -1135,6 +1137,7 @@ function Main() {
     ayahRange: ayahQueue?.range ?? null,
     openAyahNote: (key) => setNoteDraft({ note: null, ayah: key }),
     toggleAyahMark,
+    toggleFavSurah,
     hideVerseOfDay,
     today,
     duaLang: settings.duaLang ?? 'both',
@@ -1189,7 +1192,7 @@ function Main() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <StatusBar style={view === 'list' || view === 'about' || view === 'tasbeeh' || view === 'prayer' || dark ? 'light' : 'dark'} />
+      <StatusBar style={view === 'list' || view === 'about' || view === 'tasbeeh' || dark ? 'light' : 'dark'} />
       <ErrorBoundary
         key={screenKey}
         t={t}
