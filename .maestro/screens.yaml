@@ -44,7 +44,7 @@ appId: com.aishabegam.quranurduaudio
     optional: true
 - waitForAnimationToEnd
 - tapOn:
-    point: "50%,39.5%"
+    point: "50%,39%"
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: 05-tafseer-audio
@@ -72,7 +72,7 @@ appId: com.aishabegam.quranurduaudio
     optional: true
 - waitForAnimationToEnd
 - tapOn:
-    point: "50%,59.5%"
+    point: "50%,60%"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 07-prayer
@@ -100,7 +100,7 @@ appId: com.aishabegam.quranurduaudio
     optional: true
 - waitForAnimationToEnd
 - tapOn:
-    point: "50%,72.5%"
+    point: "50%,73%"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 09-tasbeeh
@@ -128,4 +128,21 @@ appId: com.aishabegam.quranurduaudio
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: 11-surah
-# retry 2026-12-22
+# 12-read-surah: Read Quran, then Al-Fatiha
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    text: "More"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,33%"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    point: "40%,24%"
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 12-read-surah
