@@ -1,8 +1,8 @@
 # Privacy Policy – Quran Safar – Urdu Tarjuma
 
-**Effective date:** 21 November 2026
+**Effective date:** 22 December 2026
 
-Quran Safar – Urdu Tarjuma ("the app") is a free, non-profit Android app made by Aisha, Bangalore, India, for listening to the Holy Quran with its Urdu translation. The app has no ads, no sign-up and no in-app purchases.
+Quran Safar – Urdu Tarjuma ("the app") is a free, non-profit app for Android and iPhone made by Aisha, Bangalore, India, for listening to the Holy Quran with its Urdu translation. The app has no ads, no sign-up and no in-app purchases.
 
 ## Summary
 
@@ -25,7 +25,7 @@ The app asks only for your approximate location (about the size of a town), neve
 
 ## Internet use
 
-The app connects to the internet only to download the list of surahs and the Quran audio files, which are hosted on GitHub (github.com). As with any website, GitHub's servers receive basic technical information such as your IP address when a file is downloaded; the app sends nothing else. GitHub's own privacy statement applies to its servers: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
+The app connects to the internet only to download or stream content: the list of surahs and the Quran audio with Urdu translation (from GitHub, github.com), the Arabic-only recitations (from Islamic Network, cdn.islamic.network) and the tafseer audio (from the Internet Archive, archive.org). As with any website, these servers receive basic technical information such as your IP address when a file is downloaded; the app sends nothing else. Their own privacy policies apply to their servers.
 
 ## Feedback
 
