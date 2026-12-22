@@ -20,88 +20,111 @@ appId: com.aishabegam.quranurduaudio
     optional: true
 - waitForAnimationToEnd
 - takeScreenshot: 03-menu
+# 04-read-home: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
 - tapOn:
-    text: "(?s)Read Quran.*"
+    text: "More"
     optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,33%"
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 04-read-home
+# 05-tafseer-audio: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
 - tapOn:
-    text: "(?s).*Al-Fatiha.*"
-    index: 0
+    text: "More"
     optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,39.5%"
 - waitForAnimationToEnd:
     timeout: 10000
-- takeScreenshot: 05-read-surah
-- tapOn:
-    text: "Back"
-    optional: true
-- tapOn:
-    text: "Back"
-    optional: true
-- tapOn:
-    text: "More"
-    optional: true
-- tapOn:
-    text: "(?s)Duas from the Quran.*"
-    optional: true
+- takeScreenshot: 05-tafseer-audio
+# 06-azkar: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
 - waitForAnimationToEnd:
-    timeout: 8000
-- takeScreenshot: 06-duas
-- tapOn:
-    text: "Back"
-    optional: true
+    timeout: 6000
 - tapOn:
     text: "More"
-    optional: true
-- tapOn:
-    text: "(?s)Morning & evening azkar.*"
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 8000
-- takeScreenshot: 07-azkar
-- tapOn:
-    text: "Back"
-    optional: true
-- tapOn:
-    text: "More"
-    optional: true
-- tapOn:
-    text: "(?s)Tasbeeh.*"
     optional: true
 - waitForAnimationToEnd
-- takeScreenshot: 08-tasbeeh
 - tapOn:
-    text: "Back"
-    optional: true
+    point: "50%,46%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 06-azkar
+# 07-prayer: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
 - tapOn:
     text: "More"
     optional: true
+- waitForAnimationToEnd
 - tapOn:
-    text: "(?s)Tafseer audio.*"
+    point: "50%,59.5%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 07-prayer
+# 08-qibla: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    text: "More"
     optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,66%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 08-qibla
+# 09-tasbeeh: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    text: "More"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,72.5%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 09-tasbeeh
+# 10-duas: reopen the app, open the menu, tap the row by its position
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    text: "More"
+    optional: true
+- waitForAnimationToEnd
+- tapOn:
+    point: "50%,79%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-duas
+# 11-surah: tap Al-Fatiha on the home list
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    point: "40%,74%"
 - waitForAnimationToEnd:
     timeout: 10000
-- takeScreenshot: 09-tafseer-audio
-- tapOn:
-    text: "Back"
-    optional: true
-- tapOn:
-    text: "More"
-    optional: true
-- tapOn:
-    text: "(?s)Prayer times.*"
-    optional: true
-- waitForAnimationToEnd
-- takeScreenshot: 10-prayer
-- tapOn:
-    text: "Back"
-    optional: true
-- tapOn:
-    text: "More"
-    optional: true
-- tapOn:
-    text: "(?s)About Quran Safar.*"
-    optional: true
-- waitForAnimationToEnd
-- takeScreenshot: 11-about
+- takeScreenshot: 11-surah
