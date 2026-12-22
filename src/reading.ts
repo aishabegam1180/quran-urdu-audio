@@ -14,9 +14,10 @@ export type ReadState = {
   votdHidden: string; // day key ("2026-11-24") the card was closed on
   tafLang: TafseerLang; // tafseer shown in Urdu, English or both
   favs: number[]; // favourite surahs (numbers), in the order they were added
+  translit: boolean; // show the English transliteration under the Arabic
 };
 
-export const DEFAULT_READ: ReadState = { lastRead: null, marks: [], mode: 'all', votdHidden: '', tafLang: 'both', favs: [] };
+export const DEFAULT_READ: ReadState = { lastRead: null, marks: [], mode: 'all', votdHidden: '', tafLang: 'both', favs: [], translit: false };
 
 export async function loadReading(): Promise<ReadState> {
   try {
