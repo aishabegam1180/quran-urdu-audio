@@ -8,6 +8,7 @@ import { AppCtx, View as Screen } from '../types';
 
 const ITEMS: { view: Screen | 'reciter'; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { view: 'readhome', label: 'Read Quran', sub: 'Arabic with Urdu & English', icon: 'book-outline' },
+  { view: 'book', label: 'Quran book view', sub: '15-line pages, like the printed Quran', icon: 'albums-outline' },
   { view: 'tafseer', label: 'Tafseer audio', sub: 'Tafseer Ibn Kathir in Urdu, surah by surah', icon: 'mic-outline' },
   { view: 'azkar', label: 'Morning & evening azkar', sub: 'With a counter for each one', icon: 'sunny-outline' },
   { view: 'reciter', label: 'Reciter', sub: 'Urdu, or 10 Arabic reciters with highlighting', icon: 'headset-outline' },
@@ -17,7 +18,7 @@ const ITEMS: { view: Screen | 'reciter'; label: string; sub: string; icon: keyof
   { view: 'duas', label: 'Duas from the Quran', sub: '55 duas with Urdu & English', icon: 'hand-left-outline' },
   { view: 'streak', label: 'Daily streak', sub: 'Your streak and daily reminder', icon: 'flame-outline' },
   { view: 'notes', label: 'Notes', sub: 'Your reflections on surahs', icon: 'document-text-outline' },
-  { view: 'saved', label: 'Saved', sub: 'Bookmarks with the exact time', icon: 'bookmark-outline' },
+  { view: 'saved', label: 'Saved', sub: 'Favourites, listening moments and ayahs', icon: 'bookmark-outline' },
   { view: 'feedback', label: 'Send feedback', sub: 'Suggestions or problems', icon: 'chatbox-ellipses-outline' },
   { view: 'about', label: 'About Quran Safar', sub: 'Our mission and credits', icon: 'information-circle-outline' },
 ];
@@ -38,6 +39,7 @@ export function MoreSheet({ app, visible, onClose }: { app: AppCtx; visible: boo
               onClose();
               if (it.view === 'reciter') app.openReciters();
               else if (it.view === 'tafseer') app.openTafseerAudio();
+              else if (it.view === 'book') app.openBook();
               else app.navigate(it.view);
             }}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: t.activeBg }]}
