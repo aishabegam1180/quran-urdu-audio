@@ -1,6 +1,7 @@
 // Bottom sheet to write or edit a note, linked to the part and time playing now, or to an ayah from the reader.
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { formatTime, Note } from '../library';
@@ -26,6 +27,7 @@ export function NoteEditor({
   const existing = draft?.note ?? null;
   const ayah = existing?.ayah ?? draft?.ayah; // a note about one ayah (from the reader)
   const [text, setText] = useState('');
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [linkOn, setLinkOn] = useState(true);
   const [link, setLink] = useState<{ trackId: string; position: number } | null>(null);
 
@@ -46,7 +48,17 @@ export function NoteEditor({
   const where = link ? app.trackById(link.trackId) : null;
 
   return (
-    <Modal visible={!!draft} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal
+      visible={!!draft}
+      transparent
+      animationType={Platform.OS === 'ios' ? 'fade' : 'slide'}
+      onRequestClose={onClose}
+      // iPhone: open the keyboard once the sheet is on screen (opening it during the animation feels slow)
+      onShow={() => {
+        if (Platform.OS === 'ios') inputRef.current?.focus();
+      }}
+      statusBarTranslucent
+    >
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.scrim }]} onPress={onClose} accessibilityLabel="Close" />
       <KeyboardAvoidingView behavior="padding" style={styles.wrap} pointerEvents="box-none">
         <View style={[styles.sheet, { backgroundColor: t.sheet, paddingBottom: insets.bottom + 20 }]}>
@@ -88,8 +100,9 @@ export function NoteEditor({
             placeholder="Write a reflection, a reminder, or something to look up…"
             placeholderTextColor={t.muted}
             accessibilityLabel="Your note"
+            ref={inputRef}
             multiline
-            autoFocus
+            autoFocus={Platform.OS !== 'ios'}
             textAlignVertical="top"
             style={[styles.input, { color: t.text, backgroundColor: t.surface, borderColor: t.line }]}
           />
