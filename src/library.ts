@@ -184,6 +184,50 @@ export async function cachedSource(t: Track): Promise<string> {
   return f.uri;
 }
 
+/** iPhone: fetch the next Urdu part in the background so it starts at once. */
+const fetching = new Set<string>();
+export function prefetchTrack(t: Track) {
+  if (fetching.has(t.file) || isDownloaded(t)) return;
+  fetching.add(t.file);
+  cachedSource(t)
+    .catch(() => {})
+    .finally(() => fetching.delete(t.file));
+}
+
+// iPhone: each Arabic ayah is its own small file, and the iPhone player takes a moment to open every new
+// address. The next ayah is fetched while the current one plays, then played from the phone.
+const ayahDir = new Directory(Paths.cache, 'ayahs');
+const AYAH_KEEP = 80;
+const urlName = (url: string) => url.replace(/^https?:\/\//, '').replace(/[^A-Za-z0-9.]/g, '_');
+export function cachedUrl(url: string): string | null {
+  try {
+    const f = new File(ayahDir, urlName(url));
+    return f.exists && (f.size ?? 0) > 0 ? f.uri : null;
+  } catch {
+    return null;
+  }
+}
+export function prefetchUrl(url: string) {
+  if (fetching.has(url) || cachedUrl(url)) return;
+  fetching.add(url);
+  (async () => {
+    if (!ayahDir.exists) ayahDir.create({ intermediates: true });
+    try {
+      const old = ayahDir
+        .list()
+        .filter((x): x is File => x instanceof File && !x.name.endsWith('.part'))
+        .sort((a, b) => (a.modificationTime ?? 0) - (b.modificationTime ?? 0));
+      old.slice(0, Math.max(0, old.length - AYAH_KEEP)).forEach((x) => x.delete());
+    } catch {}
+    const tmp = new File(ayahDir, urlName(url) + '.part');
+    if (tmp.exists) tmp.delete();
+    await File.downloadFileAsync(url, tmp);
+    tmp.move(new File(ayahDir, urlName(url)));
+  })()
+    .catch(() => {})
+    .finally(() => fetching.delete(url));
+}
+
 export async function download(t: Track) {
   if (!audioDir.exists) audioDir.create({ intermediates: true });
   const tmp = new File(audioDir, t.file + '.part');

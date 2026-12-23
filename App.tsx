@@ -42,6 +42,9 @@ import {
   saveSettings,
   sourceFor,
   cachedSource,
+  cachedUrl,
+  prefetchTrack,
+  prefetchUrl,
   isDownloaded as fileSaved,
 } from './src/library';
 import { installCrashHandler, recordError, safe, takeLastCrash } from './src/crash';
@@ -69,7 +72,7 @@ import { DuasScreen } from './src/screens/DuasScreen';
 import { FeedbackScreen } from './src/screens/FeedbackScreen';
 import { IntroScreen } from './src/screens/IntroScreen';
 import { AyahSheet, ReadHomeScreen, ReadSurahScreen } from './src/screens/ReadScreens';
-import { ayahAudioUrl, partRange } from './src/quran';
+import { ayahAudioUrl, loadQuran, partRange } from './src/quran';
 import { DEFAULT_READ, ReadState, ayahKey, loadReading, saveReading } from './src/reading';
 import { ListScreen } from './src/screens/ListScreen';
 import { MoreSheet } from './src/screens/MoreSheet';
@@ -84,6 +87,7 @@ import { TasbeehScreen } from './src/screens/TasbeehScreen';
 import { PrayerScreen } from './src/screens/PrayerScreen';
 import { AzkarScreen } from './src/screens/AzkarScreen';
 import { TafseerAudioScreen } from './src/screens/TafseerAudioScreen';
+import { loadTafseer } from './src/tafseer';
 import { loadTafseerPos, saveTafseerPos, TafseerFile, TafseerPos, tafseerUrl } from './src/tafseerAudio';
 import { ShareSheet } from './src/screens/ShareSheet';
 import { ShareItem } from './src/share';
@@ -264,6 +268,24 @@ function Main() {
   const ayahsStart = (tr: Track, startAyah?: number) =>
     startAyah ?? partRange(tr.ayahs, surahInfo(tr.surah).ayahs).from;
 
+  // iPhone: play an ayah file from the phone when it was fetched in advance; fetch the one after it
+  const IOS = Platform.OS === 'ios';
+  const ayahUri = (url: string, nextUrl?: string) => {
+    if (!IOS) return url;
+    if (nextUrl) prefetchUrl(nextUrl);
+    return cachedUrl(url) ?? url;
+  };
+  // iPhone: once the app has settled, read the Quran text and the tafseer in the background, so the reading page,
+  // ayah options and tafseer open at once later (the Urdu tafseer file is large).
+  useEffect(() => {
+    if (!IOS) return;
+    const id = setTimeout(() => {
+      loadQuran()
+        .then(() => loadTafseer())
+        .catch(() => {});
+    }, 6000);
+    return () => clearTimeout(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const iosLoad = useRef(0);
   const loadTrack = useCallback(
     (list: Track[], i: number, startAt = 0, autoplay = true, startAyah?: number) => {
@@ -282,7 +304,9 @@ function Main() {
         const k = startAyah != null ? Math.max(0, ayahs.indexOf(startAyah)) : 0;
         setArabic({ list: ayahs, i: k });
         pendingSeek.current = null;
-        safe('replace', () => player.replace({ uri: ayahAudioUrl(tr.surah, ayahs[k], rec) }));
+        safe('replace', () =>
+          player.replace({ uri: ayahUri(ayahAudioUrl(tr.surah, ayahs[k], rec), k + 1 < ayahs.length ? ayahAudioUrl(tr.surah, ayahs[k + 1], rec) : undefined) }),
+        );
       } else {
         setArabic(null);
         pendingSeek.current = startAt > 1 ? startAt : null;
@@ -294,6 +318,7 @@ function Main() {
               safe('replace', () => player.replace({ uri }));
               applySpeed();
               if (autoplay) safe('play', () => player.play());
+              if (list[i + 1]) prefetchTrack(list[i + 1]);
             })
             .catch((e) => {
               if (token !== iosLoad.current) return;
@@ -546,7 +571,8 @@ function Main() {
     const list = Array.from({ length: to - from + 1 }, (_, k) => from + k);
     setAyahQueue({ surah, list, i: 0, range: rangeId ?? `${surah}:${from}` });
     safe('ayah-play', () => {
-      ayahPlayer.replace({ uri: ayahAudioUrl(surah, from, reciter === URDU ? undefined : reciter) });
+      const r = reciter === URDU ? undefined : reciter;
+      ayahPlayer.replace({ uri: ayahUri(ayahAudioUrl(surah, from, r), from < to ? ayahAudioUrl(surah, from + 1, r) : undefined) });
       ayahPlayer.play();
     });
   };
@@ -556,7 +582,11 @@ function Main() {
     if (n >= ayahQueue.list.length) return setAyahQueue(null);
     setAyahQueue({ ...ayahQueue, i: n });
     safe('ayah-next', () => {
-      ayahPlayer.replace({ uri: ayahAudioUrl(ayahQueue.surah, ayahQueue.list[n], reciter === URDU ? undefined : reciter) });
+      const r = reciter === URDU ? undefined : reciter;
+      const nx = ayahQueue.list[n + 1];
+      ayahPlayer.replace({
+        uri: ayahUri(ayahAudioUrl(ayahQueue.surah, ayahQueue.list[n], r), nx ? ayahAudioUrl(ayahQueue.surah, nx, r) : undefined),
+      });
       ayahPlayer.play();
     });
   }, [ayahStatus.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -606,7 +636,12 @@ function Main() {
       setArabic({ ...arabic, i: k });
       saveArPos(tr.id, arabic.list[k]);
       safe('ayah-next', () => {
-        player.replace({ uri: ayahAudioUrl(tr.surah, arabic.list[k], reciter) });
+        player.replace({
+          uri: ayahUri(
+            ayahAudioUrl(tr.surah, arabic.list[k], reciter),
+            k + 1 < arabic.list.length ? ayahAudioUrl(tr.surah, arabic.list[k + 1], reciter) : undefined,
+          ),
+        });
         applySpeed();
         player.play();
       });
@@ -1154,7 +1189,11 @@ function Main() {
     stopAyah,
     ayahPlaying,
     ayahRange: ayahQueue?.range ?? null,
-    openAyahNote: (key) => setNoteDraft({ note: null, ayah: key }),
+    openAyahNote: (key) => {
+      setAyahSheet(null);
+      if (IOS) setTimeout(() => setNoteDraft({ note: null, ayah: key }), 350);
+      else setNoteDraft({ note: null, ayah: key });
+    },
     toggleAyahMark,
     toggleFavSurah,
     hideVerseOfDay,
