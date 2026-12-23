@@ -16,7 +16,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, BackHandler, Share, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Platform, Share, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   Bookmark,
@@ -41,6 +41,8 @@ import {
   saveProgress,
   saveSettings,
   sourceFor,
+  cachedSource,
+  isDownloaded as fileSaved,
 } from './src/library';
 import { installCrashHandler, recordError, safe, takeLastCrash } from './src/crash';
 import { ErrorBoundary } from './src/ErrorBoundary';
@@ -262,11 +264,13 @@ function Main() {
   const ayahsStart = (tr: Track, startAyah?: number) =>
     startAyah ?? partRange(tr.ayahs, surahInfo(tr.surah).ayahs).from;
 
+  const iosLoad = useRef(0);
   const loadTrack = useCallback(
     (list: Track[], i: number, startAt = 0, autoplay = true, startAyah?: number) => {
       const tr = list[i];
       if (!tr) return;
       startupLoad.current = null; // a surah chosen now replaces the one waiting to be prepared at startup
+      const token = ++iosLoad.current; // a newer choice cancels an iPhone part still being fetched
       setIndex(i);
       setUpNext(null);
       lastSaved.current = Date.now();
@@ -282,7 +286,22 @@ function Main() {
       } else {
         setArabic(null);
         pendingSeek.current = startAt > 1 ? startAt : null;
-        safe('replace', () => player.replace(sourceFor(tr)));
+        if (Platform.OS === 'ios' && !fileSaved(tr)) {
+          safe('pause', () => player.pause());
+          cachedSource(tr)
+            .then((uri) => {
+              if (token !== iosLoad.current) return;
+              safe('replace', () => player.replace({ uri }));
+              applySpeed();
+              if (autoplay) safe('play', () => player.play());
+            })
+            .catch((e) => {
+              if (token !== iosLoad.current) return;
+              recordError('ios-fetch', e);
+              setWantPlay(false);
+              Alert.alert('Could not load this part', 'Please check the internet connection and try again.');
+            });
+        } else safe('replace', () => player.replace(sourceFor(tr)));
       }
       safe('volume', () => (player.volume = 1));
       applySpeed();
@@ -291,7 +310,7 @@ function Main() {
       if (autoplay || lockScreenOn.current) ensureLockScreen();
       if (autoplay) {
         setWantPlay(true);
-        safe('play', () => player.play());
+        if (!(Platform.OS === 'ios' && rec === URDU && !fileSaved(tr))) safe('play', () => player.play());
       }
       if (rec === URDU) saveProgress(tr.id, startAt).catch(() => {});
       else saveArPos(tr.id, ayahsStart(tr, startAyah));
