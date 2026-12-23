@@ -159,6 +159,31 @@ export function sourceFor(t: Track) {
   return isDownloaded(t) ? localFile(t).uri : AUDIO_BASE + t.file;
 }
 
+// iPhone: GitHub sends the audio as "application/octet-stream" from an address without ".mp3", and the iPhone
+// player will not play that while streaming (Android does). So on iPhone a part that is not downloaded is first
+// saved to the app's cache (a small temporary folder the phone can clear) and played from there.
+const streamDir = new Directory(Paths.cache, 'stream');
+const STREAM_KEEP = 12; // parts kept in the cache
+
+export async function cachedSource(t: Track): Promise<string> {
+  if (isDownloaded(t)) return localFile(t).uri;
+  if (!streamDir.exists) streamDir.create({ intermediates: true });
+  const f = new File(streamDir, t.file);
+  if (f.exists && (f.size ?? 0) > 0) return f.uri;
+  try {
+    const old = streamDir
+      .list()
+      .filter((x): x is File => x instanceof File && x.name.endsWith('.mp3'))
+      .sort((a, b) => (a.modificationTime ?? 0) - (b.modificationTime ?? 0));
+    old.slice(0, Math.max(0, old.length - STREAM_KEEP + 1)).forEach((x) => x.delete());
+  } catch {}
+  const tmp = new File(streamDir, t.file + '.part');
+  if (tmp.exists) tmp.delete();
+  await File.downloadFileAsync(AUDIO_BASE + t.file, tmp);
+  tmp.move(f);
+  return f.uri;
+}
+
 export async function download(t: Track) {
   if (!audioDir.exists) audioDir.create({ intermediates: true });
   const tmp = new File(audioDir, t.file + '.part');
