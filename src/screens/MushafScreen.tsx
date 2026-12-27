@@ -40,7 +40,7 @@ const GOLD = '#C9962B';
 const PAPER = '#FFFDF7';
 const MARKER = '#1D5B3A';
 const PLAYING = 'rgba(201,150,43,0.28)';
-const MARGIN = 24; // the margin column for the ruku marks
+const MARGIN = 28; // the margin column for the ruku marks
 const HEAD = 26; // the line above the frame: surah, page, para
 
 const DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -52,8 +52,13 @@ const bismillah = (b: Book) => b.words.slice(0, 4).join(' ');
 // an ayah-end sign (circle with the number, and any ruku or sajda sign) rather than a word
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
 
-// a little bolder, like print (Android draws a bold version of the font; iPhone gets a fine shadow)
-const BOLD = Platform.OS === 'android' ? ({ fontWeight: 'bold' } as const) : { textShadowColor: INK, textShadowRadius: 0.8 };
+// a little bolder, like print: the same letters drawn again a hair to the side (the font has no bold version)
+const BOLD = { textShadowColor: INK, textShadowOffset: { width: Platform.OS === 'android' ? 0.9 : 0.6, height: 0 }, textShadowRadius: 0.5 };
+
+// A word that starts with a mark (an ayah-end sign with its waqf or ruku sign above, or a waqf sign on its own)
+// has no letter to sit on when drawn as its own piece, and Android then leaves the marks out. A no-break space
+// in front gives them their base, so every sign is drawn as printed.
+const withBase = (w: string) => (/^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/.test(w) ? `\u00A0${w}` : w);
 
 function juzOfAyah(k: number) {
   let j = 1;
@@ -70,12 +75,12 @@ function RukuSign({ m }: { m: RukuMark }) {
       style={styles.ruku}
       hitSlop={6}
     >
-      <Text style={styles.rukuNum}>{urduNum(inSurah)}</Text>
+      <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(inSurah)}</Text>
       <View style={styles.rukuMid}>
-        <Text style={styles.rukuAin}>ع</Text>
-        <Text style={styles.rukuNum}>{urduNum(ayahs)}</Text>
+        <Text allowFontScaling={false} style={styles.rukuAin}>ع</Text>
+        <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(ayahs)}</Text>
       </View>
-      <Text style={styles.rukuNum}>{urduNum(inPara)}</Text>
+      <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(inPara)}</Text>
     </Pressable>
   );
 }
@@ -119,9 +124,9 @@ const Page = memo(function Page({
   return (
     <View style={{ width: w, height: h, paddingHorizontal: 4, backgroundColor: PAPER }}>
       <View style={styles.head}>
-        <Text style={styles.headQ}>{`سُوْرَةُ ${head.ar}`}</Text>
-        <Text style={styles.headNum}>{urduNum(p + 1)}</Text>
-        <Text style={styles.headUr}>{`پارہ ${urduNum(juzOfAyah(b.pageFirstAyah[p]))}`}</Text>
+        <Text allowFontScaling={false} style={styles.headQ}>{`سُوْرَةُ ${head.ar}`}</Text>
+        <Text allowFontScaling={false} style={styles.headNum}>{urduNum(p + 1)}</Text>
+        <Text allowFontScaling={false} style={styles.headUr}>{`پارہ ${urduNum(juzOfAyah(b.pageFirstAyah[p]))}`}</Text>
       </View>
       <ImageBackground source={FLOWERS} resizeMode="repeat" style={[styles.flowers, { padding: pad }]}>
         <View style={styles.frameOuter}>
@@ -139,18 +144,18 @@ const Page = memo(function Page({
                   height,
                   <View style={styles.titleRow}>
                     <View style={styles.side}>
-                      <Image source={CART_SIDE} style={StyleSheet.absoluteFill} resizeMode="stretch" />
-                      <Text style={[styles.sideText, { fontSize: fs * 0.5 }]}>{`رُكُوْعَاتُهَا\n${urduNum(b.surahRukus[s - 1])}`}</Text>
+                      <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
+                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: fs * 0.62 }]}>{`رُكُوْعَاتُهَا\n${urduNum(b.surahRukus[s - 1])}`}</Text>
                     </View>
                     <View style={styles.title}>
-                      <Image source={CART_TITLE} style={StyleSheet.absoluteFill} resizeMode="stretch" />
-                      <Text style={[styles.titleText, { fontSize: fs }]} numberOfLines={1} adjustsFontSizeToFit>
+                      <Image source={CART_TITLE} style={styles.fill} resizeMode="stretch" />
+                      <Text allowFontScaling={false} style={[styles.titleText, { fontSize: fs }]} numberOfLines={1} adjustsFontSizeToFit>
                         {`﴿${urduNum(s)}﴾ سُوْرَةُ ${info.ar} ${kind.makki ? 'مَكِّيَّةٌ' : 'مَدَنِيَّةٌ'} ﴿${urduNum(kind.order)}﴾`}
                       </Text>
                     </View>
                     <View style={styles.side}>
-                      <Image source={CART_SIDE} style={StyleSheet.absoluteFill} resizeMode="stretch" />
-                      <Text style={[styles.sideText, { fontSize: fs * 0.5 }]}>{`اٰيَاتُهَا\n${urduNum(info.ayahs)}`}</Text>
+                      <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
+                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: fs * 0.62 }]}>{`اٰيَاتُهَا\n${urduNum(info.ayahs)}`}</Text>
                     </View>
                   </View>,
                 );
@@ -161,8 +166,8 @@ const Page = memo(function Page({
                   n,
                   height,
                   <View style={styles.bism}>
-                    <Image source={CART_BISM} style={StyleSheet.absoluteFill} resizeMode="stretch" />
-                    <Text style={[styles.word, BOLD, { fontSize: Math.min(base, height * 0.42) }]}>{bismillah(b)}</Text>
+                    <Image source={CART_BISM} style={styles.fill} resizeMode="stretch" />
+                    <Text allowFontScaling={false} style={[styles.word, BOLD, { fontSize: Math.min(base, height * 0.42) }]}>{bismillah(b)}</Text>
                   </View>,
                 );
               }
@@ -180,6 +185,7 @@ const Page = memo(function Page({
                     return (
                       <Text
                         key={id}
+                        allowFontScaling={false}
                         onPress={() => onWord(k)}
                         suppressHighlighting
                         style={[
@@ -190,7 +196,7 @@ const Page = memo(function Page({
                           k === playing && { backgroundColor: PLAYING },
                         ]}
                       >
-                        {word}
+                        {withBase(word)}
                       </Text>
                     );
                   })}
@@ -211,6 +217,9 @@ function JumpSheet({ visible, onClose, onPage, b }: { visible: boolean; onClose:
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<JumpTab>('surah');
   const [num, setNum] = useState('');
+  useEffect(() => {
+    if (visible) setNum('');
+  }, [visible]);
   const go = (p: number) => {
     onClose();
     onPage(Math.min(Math.max(p, 0), BOOK_PAGES - 1));
@@ -436,15 +445,16 @@ const styles = StyleSheet.create({
   word: { fontFamily: BOOK_FONT, color: INK },
 
   ruku: { alignItems: 'center' },
-  rukuNum: { fontFamily: BOOK_FONT, fontSize: 8, lineHeight: 10, color: INK, includeFontPadding: false },
+  rukuNum: { fontFamily: BOOK_FONT, fontSize: 9, lineHeight: 11, color: INK, includeFontPadding: false },
   rukuMid: { flexDirection: 'row-reverse', alignItems: 'center', gap: 1 },
-  rukuAin: { fontFamily: BOOK_FONT, fontSize: 13, lineHeight: 15, color: MARKER, includeFontPadding: false },
+  rukuAin: { fontFamily: BOOK_FONT, fontSize: 15, lineHeight: 17, color: MARKER, includeFontPadding: false },
 
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 },
   title: { flex: 1, height: '82%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: '9%' },
   titleText: { fontFamily: BOOK_FONT, color: INK, textAlign: 'center' },
-  side: { width: '14%', aspectRatio: 110 / 90, maxHeight: '90%', alignItems: 'center', justifyContent: 'center' },
+  side: { width: '17%', height: '86%', alignItems: 'center', justifyContent: 'center' },
   sideText: { fontFamily: BOOK_FONT, color: INK, textAlign: 'center', lineHeight: undefined },
+  fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   bism: { flex: 1, marginVertical: 5, marginHorizontal: '6%', alignItems: 'center', justifyContent: 'center' },
 
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
