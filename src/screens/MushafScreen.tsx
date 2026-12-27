@@ -55,7 +55,7 @@ const startsWithMark = (w: string) => /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-
 // A waqf sign written after a word (e.g. "رَبِّهِمْ ۗ") is drawn by the font out over the space that follows,
 // and Android cuts off whatever falls outside a piece of text. Two no-break spaces after it give the sign its
 // room, as in print, so it is drawn.
-const endsWithSpacedMark = (w: string) => (/ [\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+$/.test(w) ? `${w}\u00A0\u00A0` : w);
+const endsWithSpacedMark = (w: string) => w.replace(/ ([\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+)(?= |$)/g, ' $1\u00A0\u00A0');
 
 // an ayah-end sign (circle with the number, and any ruku or sajda sign) rather than a word
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
