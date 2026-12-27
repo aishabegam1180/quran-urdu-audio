@@ -52,10 +52,10 @@ const bismillah = (b: Book) => b.words.slice(0, 4).join(' ');
 // a word that begins with a mark (waqf, ruku or ayah-end signs) rather than a letter
 const startsWithMark = (w: string) => /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/.test(w);
 
-// A waqf sign written after a space at the very end of a piece (e.g. "رَبِّهِمْ ۗ") is treated by Android as
-// trailing space and not drawn. A zero-width joiner after it (the font has it) keeps it drawn; nothing is
-// added that shows.
-const endsWithSpacedMark = (w: string) => (/ [\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+$/.test(w) ? `${w}\u200D` : w);
+// A waqf sign written after a word (e.g. "رَبِّهِمْ ۗ") is drawn by the font out over the space that follows,
+// and Android cuts off whatever falls outside a piece of text. Two no-break spaces after it give the sign its
+// room, as in print, so it is drawn.
+const endsWithSpacedMark = (w: string) => (/ [\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]+$/.test(w) ? `${w}\u00A0\u00A0` : w);
 
 // an ayah-end sign (circle with the number, and any ruku or sajda sign) rather than a word
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
