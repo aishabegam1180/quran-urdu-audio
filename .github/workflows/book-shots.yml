@@ -36,8 +36,15 @@ jobs:
               return subprocess.run(['adb', 'shell', 'cat', '/sdcard/ui.xml'], capture_output=True, text=True).stdout
           want = sys.argv[1]
           optional = len(sys.argv) > 2 and sys.argv[2] == 'optional'
-          for _ in range(8):
+          for _ in range(12):
               xml = dump()
+              # an emulator "isn't responding" box can pop up at any time: choose Wait and look again
+              w = re.search(r'<node [^>]*text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+              if w and want != 'Wait':
+                  x1, y1, x2, y2 = map(int, w.groups())
+                  subprocess.run(['adb', 'shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)])
+                  time.sleep(2)
+                  continue
               for m in re.finditer(r'<node [^>]*>', xml):
                   n = m.group(0)
                   t = re.search(r' text="([^"]*)"', n).group(1)
