@@ -141,16 +141,20 @@ const Page = memo(function Page({
                 const info = surahInfo(s);
                 const kind = surahKind(s);
                 const height = opening ? slot * 1.3 : slot;
-                const fs = Math.min(base * 0.78, height * 0.36);
+                const rowW = innerW - 12; // the cell's width
+                const sideW = rowW * 0.17;
+                const titleW = rowW - 2 * sideW - 12 - height * 0.8; // less the cartouche's pointed ends
+                const fs = Math.min(height * 0.34, titleW / 10.5);
+                const sideFs = Math.min(height * 0.2, sideW / 6);
                 return row(
                   n,
                   height,
                   <View style={styles.titleRow}>
                     <View style={styles.side}>
                       <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
-                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: fs * 0.62 }]}>{`رُكُوْعَاتُهَا\n${urduNum(b.surahRukus[s - 1])}`}</Text>
+                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: sideFs, lineHeight: sideFs * 1.7 }]}>{`رُكُوْعَاتُهَا\n${urduNum(b.surahRukus[s - 1])}`}</Text>
                     </View>
-                    <View style={styles.title}>
+                    <View style={[styles.title, { paddingHorizontal: height * 0.4 }]}>
                       <Image source={CART_TITLE} style={styles.fill} resizeMode="stretch" />
                       <Text allowFontScaling={false} style={[styles.titleText, { fontSize: fs }]} numberOfLines={1} adjustsFontSizeToFit>
                         {`﴿${urduNum(s)}﴾ سُوْرَةُ ${info.ar} ${kind.makki ? 'مَكِّيَّةٌ' : 'مَدَنِيَّةٌ'} ﴿${urduNum(kind.order)}﴾`}
@@ -158,7 +162,7 @@ const Page = memo(function Page({
                     </View>
                     <View style={styles.side}>
                       <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
-                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: fs * 0.62 }]}>{`اٰيَاتُهَا\n${urduNum(info.ayahs)}`}</Text>
+                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: sideFs, lineHeight: sideFs * 1.7 }]}>{`اٰيَاتُهَا\n${urduNum(info.ayahs)}`}</Text>
                     </View>
                   </View>,
                 );
@@ -459,7 +463,7 @@ const styles = StyleSheet.create({
   rukuAin: { fontFamily: BOOK_FONT, fontSize: 15, lineHeight: 17, color: MARKER, includeFontPadding: false },
 
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 },
-  title: { flex: 1, height: '82%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: '9%' },
+  title: { flex: 1, height: '82%', alignItems: 'center', justifyContent: 'center' },
   titleText: { fontFamily: BOOK_FONT, color: INK, textAlign: 'center' },
   side: { width: '17%', height: '86%', alignItems: 'center', justifyContent: 'center' },
   sideText: { fontFamily: BOOK_FONT, color: INK, textAlign: 'center', lineHeight: undefined },
