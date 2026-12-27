@@ -49,6 +49,9 @@ const urduNum = (n: number) => String(n).replace(/\d/g, (d) => DIGITS[Number(d)]
 // the first four words of Al-Fatiha are the bismillah, copied from the same text
 const bismillah = (b: Book) => b.words.slice(0, 4).join(' ');
 
+// a word that begins with a mark (waqf, ruku or ayah-end signs) rather than a letter
+const startsWithMark = (w: string) => /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/.test(w);
+
 // an ayah-end sign (circle with the number, and any ruku or sajda sign) rather than a word
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
 
@@ -96,8 +99,6 @@ const Page = memo(function Page({
   onWord: (k: number) => void;
 }) {
   const lines = b.pages[p];
-  // safety net: if a line would ever need a second row on some phone, make that line's letters a little smaller
-  const [tight, setTight] = useState<Record<number, number>>({});
   const opening = p < 2; // Al-Fatiha and the start of Al-Baqarah, as in print
   const pad = opening ? 16 : 8;
   const frameH = h - HEAD;
@@ -169,40 +170,38 @@ const Page = memo(function Page({
                 );
               }
               const [firstId, lastId, centred, lw] = l as [number, number, number, number];
-              const fs = Math.min(base, ((innerW - 12) * 0.94) / lw) * (tight[n] ?? 1);
+              const fs = Math.min(base, ((innerW - 12) * 0.95) / lw);
               const ids = [];
               for (let id = firstId; id <= lastId; id++) ids.push(id);
-              // The whole line is one piece of text, so every waqf, ruku and sajda sign is placed by the font
-              // exactly as in print. Full lines are stretched edge to edge with justify; the phone only
-              // justifies lines that are not a paragraph's last, so an empty second line (cut off) follows.
+              // Words are laid out across the line (stretched edge to edge like print). A sign that comes after a
+              // word (an ayah-end circle with its waqf or ruku sign, or a waqf sign) is kept in the same piece
+              // as that word, so the font places it exactly as in print; drawn on its own, Android drops it.
+              const groups: { k: number; parts: string[] }[] = [];
+              for (const id of ids) {
+                const word = b.words[id - 1];
+                const k = b.wordAyah[id];
+                if (startsWithMark(word) && groups.length) groups[groups.length - 1].parts.push(word);
+                else groups.push({ k, parts: [startsWithMark(word) ? `\u00A0${word}` : word] });
+              }
               return row(
                 n,
                 textH,
-                <View style={[styles.lineBox, { height: textH }]}>
-                  <Text
-                    allowFontScaling={false}
-                    suppressHighlighting
-                    onTextLayout={(e) => {
-                      if (e.nativeEvent.lines.length > (centred ? 1 : 2) && (tight[n] ?? 1) > 0.7)
-                        setTight((v) => ({ ...v, [n]: (v[n] ?? 1) * 0.95 }));
-                    }}
-                    style={[styles.word, BOLD, styles.lineText, { fontSize: fs, lineHeight: textH, textAlign: centred ? 'center' : 'justify' }]}
-                  >
-                    {ids.map((id, i) => {
-                      const k = b.wordAyah[id];
-                      const word = b.words[id - 1];
-                      return (
-                        <Text
-                          key={id}
-                          onPress={() => onWord(k)}
-                          style={[isMarker(word) && { color: MARKER }, k === playing && { backgroundColor: PLAYING }]}
-                        >
-                          {i ? ` ${word}` : word}
+                <View style={[styles.line, { justifyContent: centred ? 'center' : 'space-between', gap: centred ? fs * 0.35 : 0 }]}>
+                  {groups.map((g, gi) => (
+                    <Text
+                      key={gi}
+                      allowFontScaling={false}
+                      onPress={() => onWord(g.k)}
+                      suppressHighlighting
+                      style={[styles.word, BOLD, { fontSize: fs }, g.k === playing && { backgroundColor: PLAYING }]}
+                    >
+                      {g.parts.map((w, i) => (
+                        <Text key={i} style={isMarker(w) ? { color: MARKER } : undefined}>
+                          {i ? ` ${w}` : w}
                         </Text>
-                      );
-                    })}
-                    {centred ? '' : '\n\u200B'}
-                  </Text>
+                      ))}
+                    </Text>
+                  ))}
                 </View>,
                 b.rukuMarks.get(`${p}:${n}`),
               );
@@ -444,8 +443,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: INK },
   margin: { width: MARGIN, borderRightWidth: 1, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, justifyContent: 'center', paddingHorizontal: 6 },
-  lineBox: { overflow: 'hidden', justifyContent: 'flex-start' },
-  lineText: { writingDirection: 'rtl' },
+  line: { flexDirection: 'row-reverse', alignItems: 'center' },
   word: { fontFamily: BOOK_FONT, color: INK },
 
   ruku: { alignItems: 'center' },
