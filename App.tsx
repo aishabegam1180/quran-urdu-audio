@@ -82,6 +82,7 @@ import { QiblaScreen } from './src/screens/QiblaScreen';
 import { SavedScreen } from './src/screens/SavedScreen';
 import { PlayerScreen } from './src/screens/PlayerScreen';
 import { SleepSheet } from './src/screens/SleepSheet';
+import { AsmaScreen } from './src/screens/AsmaScreen';
 import { StreakScreen } from './src/screens/StreakScreen';
 import { TasbeehScreen } from './src/screens/TasbeehScreen';
 import { PrayerScreen } from './src/screens/PrayerScreen';
@@ -629,6 +630,7 @@ function Main() {
     });
   useEffect(() => {
     if (!status.didJustFinish || index == null) return;
+    if (sleepCheck()) return; // the sleep timer ran out: stop here, don't go on to the next ayah or part
     const tr = tracks[index];
     // Arabic reciter: go on to the next ayah of this part
     if (arabic && arabic.i + 1 < arabic.list.length) {
@@ -680,28 +682,50 @@ function Main() {
   const upNextLeft = upNext ? Math.max(0, Math.ceil((upNext.at - Date.now()) / 1000)) : 0;
 
   // ---- sleep timer: count down, fade out over the last 10 s, then pause ----
+  // The phone pauses the app's own clock (setInterval) when the screen is locked, so the check also runs on
+  // every progress update of the players, which keep coming while audio plays in the background.
+  // When the time is up, every player stops: the recitation, a single ayah and the tafseer audio.
+  const sleepRef = useRef(sleep);
+  sleepRef.current = sleep;
+  const sleepCheck = useCallback(() => {
+    const sl = sleepRef.current;
+    if (sl.kind !== 'minutes') return false;
+    const left = Math.max(0, (sl.endsAt - Date.now()) / 1000);
+    setSleepLeft(left);
+    if (left <= 0) {
+      sleepRef.current = { kind: 'off' };
+      safe('sleep-stop', () => {
+        player.pause();
+        player.volume = 1;
+      });
+      safe('sleep-stop-ayah', () => ayahPlayer.pause());
+      safe('sleep-stop-taf', () => tafPlayer.pause());
+      setSleepState({ kind: 'off' });
+      return true;
+    }
+    const v = left <= FADE_SECONDS ? left / FADE_SECONDS : 1;
+    safe('sleep-fade', () => {
+      if (player.volume !== v) player.volume = v;
+    });
+    safe('sleep-fade-taf', () => {
+      if (left <= FADE_SECONDS) tafPlayer.volume = v;
+    });
+    return false;
+  }, [player, ayahPlayer, tafPlayer]);
   useEffect(() => {
     if (sleep.kind !== 'minutes') return;
-    const tick = () => {
-      const left = Math.max(0, (sleep.endsAt - Date.now()) / 1000);
-      setSleepLeft(left);
-      if (left <= 0) {
-        safe('sleep-stop', () => {
-          player.pause();
-          player.volume = 1;
-        });
-        setSleepState({ kind: 'off' });
-      } else if (left <= FADE_SECONDS) {
-        safe('sleep-fade', () => (player.volume = left / FADE_SECONDS));
-      }
-    };
-    tick();
-    const id = setInterval(tick, 1000);
+    sleepCheck();
+    const id = setInterval(sleepCheck, 1000);
     return () => clearInterval(id);
-  }, [sleep, player]);
+  }, [sleep, sleepCheck]);
+  // progress updates from the players (these arrive even with the screen locked)
+  useEffect(() => {
+    if (sleepRef.current.kind === 'minutes') sleepCheck();
+  }, [status.currentTime, ayahStatus.currentTime, tafStatus.currentTime, status.didJustFinish, sleepCheck]);
 
   const setSleep = (choice: 'off' | 'end' | number) => {
     safe('volume', () => (player.volume = 1));
+    safe('taf-volume', () => (tafPlayer.volume = 1));
     if (choice === 'off') setSleepState({ kind: 'off' });
     else if (choice === 'end') setSleepState({ kind: 'end' });
     else {
@@ -1250,7 +1274,7 @@ function Main() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <StatusBar style={view === 'list' || view === 'about' || view === 'tasbeeh' || dark ? 'light' : 'dark'} />
+      <StatusBar style={view === 'list' || view === 'about' || view === 'tasbeeh' || view === 'asma' || dark ? 'light' : 'dark'} />
       <ErrorBoundary
         key={screenKey}
         t={t}
@@ -1280,6 +1304,8 @@ function Main() {
           <ReadSurahScreen app={app} />
         ) : view === 'tasbeeh' ? (
           <TasbeehScreen app={app} />
+        ) : view === 'asma' ? (
+          <AsmaScreen app={app} />
         ) : view === 'streak' ? (
           <StreakScreen app={app} />
         ) : view === 'prayer' ? (

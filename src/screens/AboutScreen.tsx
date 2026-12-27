@@ -21,6 +21,7 @@ const CREDITS: [string, string][] = [
   ['Tafseer audio', TAFSEER_AUDIO_CREDIT],
   ['Duas from the Quran', 'Arabic text as above. Which ayahs are duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (tanzil.net). Urdu by Fateh Muhammad Jalandhari, English by Saheeh International'],
   ['Morning and evening azkar', "From Hisn al-Muslim by Sa'id al-Qahtani, via the open 'Morning and Evening Adhkar DB', © 2024 Seen Arabic (MIT licence)"],
+  ['Asma ul Husna (99 Names of Allah)', "Order based on Jami' at-Tirmidhi 3507 (sunnah.com). Arabic, transliteration and English and Urdu meanings from the open '99 Names' project by Team Sazen (github.com/teamsazen/asmaulhusna), © 2026 99 Names contributors (MIT licence)"],
   ['Prayer times', 'Calculated on your phone with the open-source adhan library (Karachi method, Hanafi Asr)'],
 ];
 

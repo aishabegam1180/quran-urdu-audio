@@ -1,4 +1,4 @@
-// The ☰ More menu: Read Quran, Tafseer audio, Azkar, Reciter, Prayer times, Qibla, Tasbeeh, Duas, Streak, Notes, Saved, Feedback, About.
+// The ☰ More menu: Read Quran, Tafseer audio, Azkar, Reciter, Prayer times, Qibla, Tasbeeh, Asma ul Husna, Duas, Streak, Notes, Saved, Feedback, About.
 import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ const ITEMS: { view: Screen | 'reciter'; label: string; sub: string; icon: keyof
   { view: 'prayer', label: 'Prayer times', sub: 'Today’s times for your city', icon: 'time-outline' },
   { view: 'qibla', label: 'Qibla direction', sub: 'Compass pointing to the Kaaba', icon: 'compass-outline' },
   { view: 'tasbeeh', label: 'Tasbeeh', sub: 'Count your dhikr with a swipe', icon: 'ellipse-outline' },
+  { view: 'asma', label: 'Asma ul Husna', sub: '99 Names of Allah, to memorise one by one', icon: 'star-outline' },
   { view: 'duas', label: 'Duas from the Quran', sub: '55 duas with Urdu & English', icon: 'hand-left-outline' },
   { view: 'streak', label: 'Daily streak', sub: 'Your streak and daily reminder', icon: 'flame-outline' },
   { view: 'notes', label: 'Notes', sub: 'Your reflections on surahs', icon: 'document-text-outline' },

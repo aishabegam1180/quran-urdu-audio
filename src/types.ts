@@ -15,7 +15,7 @@ export type Sleep =
   | { kind: 'minutes'; minutes: number; endsAt: number }
   | { kind: 'end' };
 
-export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar' | 'tafseer';
+export type View = 'list' | 'player' | 'qibla' | 'notes' | 'saved' | 'duas' | 'feedback' | 'about' | 'tasbeeh' | 'asma' | 'streak' | 'readhome' | 'read' | 'prayer' | 'azkar' | 'tafseer';
 
 export type StreakInfo = {
   current: number;
