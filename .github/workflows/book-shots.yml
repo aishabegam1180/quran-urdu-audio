@@ -66,6 +66,8 @@ jobs:
             adb shell monkey -p com.aishabegam.quranurduaudio.test -c android.intent.category.LAUNCHER 1
             sleep 30
             adb exec-out screencap -p > shots/start.png
+            python3 tap.py Wait optional
+            sleep 2
             python3 tap.py Skip optional
             sleep 3
             python3 tap.py More
