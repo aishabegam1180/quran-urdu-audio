@@ -53,12 +53,7 @@ const bismillah = (b: Book) => b.words.slice(0, 4).join(' ');
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
 
 // a little bolder, like print: the same letters drawn again a hair to the side (the font has no bold version)
-const BOLD = { textShadowColor: INK, textShadowOffset: { width: Platform.OS === 'android' ? 0.9 : 0.6, height: 0 }, textShadowRadius: 0.5 };
-
-// A word that starts with a mark (an ayah-end sign with its waqf or ruku sign above, or a waqf sign on its own)
-// has no letter to sit on when drawn as its own piece, and Android then leaves the marks out. A no-break space
-// in front gives them their base, so every sign is drawn as printed.
-const withBase = (w: string) => (/^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/.test(w) ? `\u00A0${w}` : w);
+const BOLD = { textShadowColor: INK, textShadowOffset: { width: Platform.OS === 'android' ? 1 : 0.6, height: 0 }, textShadowRadius: Platform.OS === 'android' ? 0.4 : 0.5 };
 
 function juzOfAyah(k: number) {
   let j = 1;
@@ -101,6 +96,8 @@ const Page = memo(function Page({
   onWord: (k: number) => void;
 }) {
   const lines = b.pages[p];
+  // safety net: if a line would ever need a second row on some phone, make that line's letters a little smaller
+  const [tight, setTight] = useState<Record<number, number>>({});
   const opening = p < 2; // Al-Fatiha and the start of Al-Baqarah, as in print
   const pad = opening ? 16 : 8;
   const frameH = h - HEAD;
@@ -172,34 +169,40 @@ const Page = memo(function Page({
                 );
               }
               const [firstId, lastId, centred, lw] = l as [number, number, number, number];
-              const fs = Math.min(base, ((innerW - 12) * 0.96) / lw);
+              const fs = Math.min(base, ((innerW - 12) * 0.94) / lw) * (tight[n] ?? 1);
               const ids = [];
               for (let id = firstId; id <= lastId; id++) ids.push(id);
+              // The whole line is one piece of text, so every waqf, ruku and sajda sign is placed by the font
+              // exactly as in print. Full lines are stretched edge to edge with justify; the phone only
+              // justifies lines that are not a paragraph's last, so an empty second line (cut off) follows.
               return row(
                 n,
                 textH,
-                <View style={[styles.line, { justifyContent: centred ? 'center' : 'space-between', gap: centred ? fs * 0.35 : 0 }]}>
-                  {ids.map((id) => {
-                    const k = b.wordAyah[id];
-                    const word = b.words[id - 1];
-                    return (
-                      <Text
-                        key={id}
-                        allowFontScaling={false}
-                        onPress={() => onWord(k)}
-                        suppressHighlighting
-                        style={[
-                          styles.word,
-                          BOLD,
-                          { fontSize: fs },
-                          isMarker(word) && { color: MARKER },
-                          k === playing && { backgroundColor: PLAYING },
-                        ]}
-                      >
-                        {withBase(word)}
-                      </Text>
-                    );
-                  })}
+                <View style={[styles.lineBox, { height: textH }]}>
+                  <Text
+                    allowFontScaling={false}
+                    suppressHighlighting
+                    onTextLayout={(e) => {
+                      if (e.nativeEvent.lines.length > (centred ? 1 : 2) && (tight[n] ?? 1) > 0.7)
+                        setTight((v) => ({ ...v, [n]: (v[n] ?? 1) * 0.95 }));
+                    }}
+                    style={[styles.word, BOLD, styles.lineText, { fontSize: fs, lineHeight: textH, textAlign: centred ? 'center' : 'justify' }]}
+                  >
+                    {ids.map((id, i) => {
+                      const k = b.wordAyah[id];
+                      const word = b.words[id - 1];
+                      return (
+                        <Text
+                          key={id}
+                          onPress={() => onWord(k)}
+                          style={[isMarker(word) && { color: MARKER }, k === playing && { backgroundColor: PLAYING }]}
+                        >
+                          {i ? ` ${word}` : word}
+                        </Text>
+                      );
+                    })}
+                    {centred ? '' : '\n\u200B'}
+                  </Text>
                 </View>,
                 b.rukuMarks.get(`${p}:${n}`),
               );
@@ -441,7 +444,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: INK },
   margin: { width: MARGIN, borderRightWidth: 1, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, justifyContent: 'center', paddingHorizontal: 6 },
-  line: { flexDirection: 'row-reverse', alignItems: 'center' },
+  lineBox: { overflow: 'hidden', justifyContent: 'flex-start' },
+  lineText: { writingDirection: 'rtl' },
   word: { fontFamily: BOOK_FONT, color: INK },
 
   ruku: { alignItems: 'center' },
