@@ -74,6 +74,7 @@ import { IntroScreen } from './src/screens/IntroScreen';
 import { AyahSheet, ReadHomeScreen, ReadSurahScreen } from './src/screens/ReadScreens';
 import { ayahAudioUrl, loadQuran, partRange } from './src/quran';
 import { DEFAULT_READ, ReadState, ayahKey, loadReading, saveReading } from './src/reading';
+import { MushafScreen } from './src/screens/MushafScreen';
 import { ListScreen } from './src/screens/ListScreen';
 import { MoreSheet } from './src/screens/MoreSheet';
 import { NoteDraft, NoteEditor } from './src/screens/NoteEditor';
@@ -548,6 +549,12 @@ function Main() {
     if (lastReadTimer.current) clearTimeout(lastReadTimer.current);
     lastReadTimer.current = setTimeout(() => setReading({ lastRead: { surah, ayah, at: Date.now() } }), 800);
   };
+  const [bookTarget, setBookTarget] = useState<{ surah: number; ayah: number } | null>(null);
+  const openBook = (surah?: number, ayah = 1) => {
+    setAyahSheet(null);
+    setBookTarget(surah ? { surah, ayah } : null);
+    setView('book');
+  };
   const openReader = (surah: number, ayah = 1) => {
     setAyahSheet(null);
     setReadTarget({ surah, ayah });
@@ -743,7 +750,7 @@ function Main() {
       if (noteDraft) return setNoteDraft(null), true;
       if (ayahSheet) return setAyahSheet(null), true;
       if (sheet) return setSheet(false), true;
-      if (view === 'read') return setView('readhome'), true;
+      if (view === 'read' || view === 'book') return setView('readhome'), true;
       if (view === 'tafseer') return setView(tafFrom.current), true;
       if (view !== 'list') return setView('list'), true;
       return false;
@@ -1220,6 +1227,8 @@ function Main() {
     },
     toggleAyahMark,
     toggleFavSurah,
+    bookTarget,
+    openBook,
     hideVerseOfDay,
     today,
     duaLang: settings.duaLang ?? 'both',
@@ -1312,6 +1321,8 @@ function Main() {
           <PrayerScreen app={app} />
         ) : view === 'azkar' ? (
           <AzkarScreen app={app} />
+        ) : view === 'book' ? (
+          <MushafScreen app={app} />
         ) : view === 'tafseer' ? (
           <TafseerAudioScreen app={app} />
         ) : (

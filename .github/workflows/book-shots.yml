@@ -1,0 +1,83 @@
+# Screenshots of the Quran book view from the latest test app, on an Android emulator, so the pages can be
+# checked before the owner tries them. Runs when the branch "shots" is pushed (push update-c:shots after a
+# test build). Pictures are kept as the run's "book-shots" artifact for 3 days.
+name: Book view screenshots
+
+on:
+  push:
+    branches: [shots]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Get the test app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download test -p QuranSafar-TEST.apk -R ${{ github.repository }}
+      - name: Write the tap helper
+        run: |
+          mkdir -p shots
+          cat > tap.py <<'EOF'
+          # Tap the on-screen element whose text or description matches, using a uiautomator dump.
+          import re, subprocess, sys, time
+          def dump():
+              subprocess.run(['adb', 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml'], capture_output=True)
+              return subprocess.run(['adb', 'shell', 'cat', '/sdcard/ui.xml'], capture_output=True, text=True).stdout
+          want = sys.argv[1]
+          optional = len(sys.argv) > 2 and sys.argv[2] == 'optional'
+          for _ in range(8):
+              xml = dump()
+              for m in re.finditer(r'<node [^>]*>', xml):
+                  n = m.group(0)
+                  t = re.search(r' text="([^"]*)"', n).group(1)
+                  d = re.search(r' content-desc="([^"]*)"', n).group(1)
+                  if want in (t, d) or (want.endswith('*') and (t.startswith(want[:-1]) or d.startswith(want[:-1]))):
+                      x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+                      subprocess.run(['adb', 'shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2)])
+                      print('tapped', want)
+                      sys.exit(0)
+              time.sleep(2)
+          print('not found', want)
+          sys.exit(0 if optional else 1)
+          EOF
+      - name: Take the screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r QuranSafar-TEST.apk
+            adb shell pm grant com.aishabegam.quranurduaudio.test android.permission.POST_NOTIFICATIONS || true
+            adb shell monkey -p com.aishabegam.quranurduaudio.test -c android.intent.category.LAUNCHER 1
+            sleep 20
+            python3 tap.py Skip optional
+            sleep 3
+            python3 tap.py More
+            sleep 3
+            python3 tap.py "Quran book view"
+            sleep 15
+            adb exec-out screencap -p > shots/page-1.png
+            for P in 2 3 50 77 151 610; do python3 tap.py "Go to a surah, para or page"; sleep 2; python3 tap.py Page; sleep 2; adb shell input text $P; sleep 1; python3 tap.py Go; sleep 6; adb exec-out screencap -p > shots/page-$P.png; done
+            adb shell settings put system font_scale 1.3
+            sleep 4
+            adb exec-out screencap -p > shots/page-610-large-text.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: book-shots
+          path: shots/
+          retention-days: 3
