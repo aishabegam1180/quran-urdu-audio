@@ -77,12 +77,6 @@ export function loadBook(): Promise<Book> {
       ]);
       const words = text.split('\n');
       if (words[words.length - 1] === '') words.pop(); // the file ends with a new line
-      // Inside a word the text writes a space before a waqf sign (e.g. "رَبِّهِمْ ۗ"). Android lays text out word by word
-      // at spaces, so a sign after a space is left with nothing to sit on and is not drawn. A zero-width
-      // non-joiner in place of that space (the font has it) keeps the sign with its word; nothing else changes.
-      for (let i = 0; i < words.length; i++) {
-        if (words[i].includes(' ')) words[i] = words[i].replace(/ (?=[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED])/g, '\u200C');
-      }
       const starts = LAYOUT.ayahStart;
       if (words.length < 83668 || starts.length !== 6236 || LAYOUT.pages.length !== BOOK_PAGES) throw new Error('Book data incomplete');
       const wordAyah = new Int16Array(words.length + 2);

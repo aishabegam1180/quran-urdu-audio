@@ -56,7 +56,7 @@ const startsWithMark = (w: string) => /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
 
 // a little bolder, like print: the same letters drawn again a hair to the side (the font has no bold version)
-const BOLD = { textShadowColor: INK, textShadowOffset: { width: Platform.OS === 'android' ? 1 : 0.6, height: 0 }, textShadowRadius: Platform.OS === 'android' ? 0.4 : 0.5 };
+const BOLD = { textShadowColor: INK, textShadowOffset: { width: 0.55, height: 0 }, textShadowRadius: 0.1 };
 
 function juzOfAyah(k: number) {
   let j = 1;
@@ -173,7 +173,9 @@ const Page = memo(function Page({
               const fs = Math.min(base, ((innerW - 12) * 0.95) / lw);
               const ids = [];
               for (let id = firstId; id <= lastId; id++) ids.push(id);
-              // Words are laid out across the line (stretched edge to edge like print). A sign that comes after a
+              // Words are laid out across the line (stretched edge to edge like print). Each piece gets a little room
+              // on both sides: the font draws waqf signs reaching back over the space before them, and the phone
+              // would cut off anything drawn outside a piece. A sign that comes after a
               // word (an ayah-end circle with its waqf or ruku sign, or a waqf sign) is kept in the same piece
               // as that word, so the font places it exactly as in print; drawn on its own, Android drops it.
               const groups: { k: number; parts: string[] }[] = [];
@@ -193,7 +195,7 @@ const Page = memo(function Page({
                       allowFontScaling={false}
                       onPress={() => onWord(g.k)}
                       suppressHighlighting
-                      style={[styles.word, BOLD, { fontSize: fs }, g.k === playing && { backgroundColor: PLAYING }]}
+                      style={[styles.word, BOLD, { fontSize: fs, paddingHorizontal: fs * 0.45, marginHorizontal: -fs * 0.45 }, g.k === playing && { backgroundColor: PLAYING }]}
                     >
                       {g.parts.map((w, i) => (
                         <Text key={i} style={isMarker(w) ? { color: MARKER } : undefined}>
