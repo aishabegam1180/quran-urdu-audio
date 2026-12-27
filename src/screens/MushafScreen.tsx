@@ -144,7 +144,7 @@ const Page = memo(function Page({
                 const rowW = innerW - 12; // the cell's width
                 const sideW = rowW * 0.17;
                 const titleW = rowW - 2 * sideW - 12 - height * 0.8; // less the cartouche's pointed ends
-                const fs = Math.min(height * 0.34, titleW / 10.5);
+                const fs = Math.min(height * 0.32, titleW / 13.5);
                 const sideFs = Math.min(height * 0.2, sideW / 6);
                 return row(
                   n,
