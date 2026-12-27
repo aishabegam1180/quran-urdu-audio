@@ -1,6 +1,6 @@
 # Screenshots of the Quran book view from the latest test app, on an Android emulator, so the pages can be
 # checked before the owner tries them. Runs when the branch "shots" is pushed (push update-c:shots after a
-# test build). Pictures are kept as the run's "book-shots" artifact for 3 days.
+# test build). Pictures are pushed to the branch "shots-out".
 name: Book view screenshots
 
 on:
@@ -8,7 +8,7 @@ on:
     branches: [shots]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   shots:
@@ -75,9 +75,11 @@ jobs:
             adb shell settings put system font_scale 1.3
             sleep 4
             adb exec-out screencap -p > shots/page-610-large-text.png
-      - uses: actions/upload-artifact@v4
+      - name: Keep the pictures on the branch shots-out (fetched with git)
         if: always()
-        with:
-          name: book-shots
-          path: shots/
-          retention-days: 3
+        run: |
+          cd shots
+          git init -q -b shots-out
+          git -c user.name=shots -c user.email=shots@users.noreply.github.com add -A
+          git -c user.name=shots -c user.email=shots@users.noreply.github.com commit -qm "Book view screenshots ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-out
