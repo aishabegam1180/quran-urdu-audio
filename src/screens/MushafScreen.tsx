@@ -49,6 +49,17 @@ const urduNum = (n: number) => String(n).replace(/\d/g, (d) => DIGITS[Number(d)]
 // the first four words of Al-Fatiha are the bismillah, copied from the same text
 const bismillah = (b: Book) => b.words.slice(0, 4).join(' ');
 
+// Bold like print: the font has no bold version, so each piece is drawn again three times, a hair to the side,
+// down, and both. That thickens every stroke and stays sharp (a shadow would blur).
+const boldOffsets = (fs: number): [number, number][] => {
+  const d = Math.max(0.8, fs * 0.05);
+  return [
+    [d, 0],
+    [0, d * 0.7],
+    [d, d * 0.7],
+  ];
+};
+
 // a word that begins with a mark (waqf, ruku or ayah-end signs) rather than a letter
 const startsWithMark = (w: string) => /^[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/.test(w);
 
@@ -173,7 +184,11 @@ const Page = memo(function Page({
                     <Image source={CART_BISM} style={styles.fill} resizeMode="stretch" />
                     <View>
                       <Text allowFontScaling={false} style={[styles.word, { fontSize: Math.min(base, height * 0.42) }]}>{bismillah(b)}</Text>
-                      <Text allowFontScaling={false} style={[styles.word, styles.boldCopy, { fontSize: Math.min(base, height * 0.42), left: 0.8 }]}>{bismillah(b)}</Text>
+                      {boldOffsets(Math.min(base, height * 0.42)).map(([dx, dy], c) => (
+                        <Text key={c} allowFontScaling={false} style={[styles.word, styles.boldCopy, { fontSize: Math.min(base, height * 0.42), left: dx, top: dy }]}>
+                          {bismillah(b)}
+                        </Text>
+                      ))}
                     </View>
                   </View>,
                 );
@@ -215,14 +230,17 @@ const Page = memo(function Page({
                         >
                           {parts}
                         </Text>
-                        <Text
-                          allowFontScaling={false}
-                          pointerEvents="none"
-                          importantForAccessibility="no"
-                          style={[styles.word, styles.boldCopy, { fontSize: fs, paddingHorizontal: pad, left: Math.max(0.6, fs * 0.035) }]}
-                        >
-                          {parts}
-                        </Text>
+                        {boldOffsets(fs).map(([dx, dy], c) => (
+                          <Text
+                            key={c}
+                            allowFontScaling={false}
+                            pointerEvents="none"
+                            importantForAccessibility="no"
+                            style={[styles.word, styles.boldCopy, { fontSize: fs, paddingHorizontal: pad, left: dx, top: dy }]}
+                          >
+                            {parts}
+                          </Text>
+                        ))}
                       </View>
                     );
                   })}
