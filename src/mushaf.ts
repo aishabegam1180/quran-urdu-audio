@@ -8,9 +8,9 @@ import { SURAH_START } from './quran';
 import { JUZ } from './surahs';
 
 export const BOOK_FONT = 'IndoPakNastaleeqQUL';
-export const BOOK_PAGES = 610;
+export const BOOK_PAGES = 847;
 export const BOOK_CREDIT =
-  'Quran book view: Indo-Pak 15-line page layout (Qudratullah print), text and font from the Quranic Universal Library (QUL, Tarteel), CC BY 4.0. Ruku marks from the ruku signs in that text. Makki/Madani and order of revelation: quran-meta (MIT). Page decoration made for this app';
+  'Quran book view: Indo-Pak 13-line page layout (Taj Company print), text and font from the Quranic Universal Library (QUL, Tarteel), CC BY 4.0. Ruku marks from the ruku signs in that text. Makki/Madani and order of revelation: quran-meta (MIT). Page decoration made for this app';
 
 /** One line of a page: ayah words [first word id, last word id, centred 0/1, width ÷ font size],
  *  a surah name ['s', surah] or the bismillah ['b']. */
@@ -18,7 +18,7 @@ export type BookLine = [number, number, number, number] | ['s', number] | ['b'];
 
 type Layout = { name: string; pages: BookLine[][]; ayahStart: number[] };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const LAYOUT: Layout = require('../assets/mushaf/mushaf15-layout.json');
+const LAYOUT: Layout = require('../assets/mushaf/mushaf13-layout.json');
 
 /** Ruku mark for the margin, as printed in Indo-Pak Qurans: [ruku number in the surah, ayahs in this ruku,
  *  ruku number in the para]. */

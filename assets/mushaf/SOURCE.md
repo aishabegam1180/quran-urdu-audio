@@ -15,3 +15,7 @@ Checked: every word appears exactly once, in order.
 - marks.json `surah`: [1 = Makki / 0 = Madani, order of revelation] for each surah, from quran-meta 7.1.0 (MIT, github.com/quran-center/quran-meta).
 - flowers.png, cartouche-*.png: page decoration drawn for this app (no outside artwork).
 - Margin ruku mark: number of the ruku in the surah (top), ayahs in that ruku (beside ع), number of the ruku in the para (bottom).
+
+## 13-line pages (28 Dec 2026, now used by the app)
+- mushaf13-layout.json: "Indopak 13 lines - Taj company" (847 pages, 13 lines), qul.tarteel.ai/resources/mushaf-layout/indopak-13-lines-layout-taj-company, licence CC BY 4.0, downloaded by the owner on 28 Dec 2026. Same word ids as mushaf15-words.txt (checked: all 83,668 words once, in order). Line widths measured with HarfBuzz in the same font (method checked against the 15-line file: identical values). ayahStart copied from the 15-line file (same words).
+- mushaf15-layout.json is kept but no longer loaded.

@@ -1,4 +1,4 @@
-// Quran book view: the 15-line Indo-Pak pages (Qudratullah print, 610 pages), swiped right-to-left like the printed
+// Quran book view: the 13-line Indo-Pak pages (Taj Company print, 847 pages), swiped right-to-left like the printed
 // Quran, in the printed style: a flower border round every page (wider on the two opening pages, which also get a
 // flower panel), every line in its own ruled box, surah titles in a cartouche with the ayah and ruku counts beside
 // them, bismillah in a cartouche, and the ruku marks in the margin (number in the surah, ayahs in the ruku, number
@@ -60,9 +60,6 @@ const endsWithSpacedMark = (w: string) => w.replace(/ ([\u0610-\u061A\u064B-\u06
 // an ayah-end sign (circle with the number, and any ruku or sajda sign) rather than a word
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
 
-// a little bolder, like print: the same letters drawn again a hair to the side (the font has no bold version)
-const BOLD = { textShadowColor: INK, textShadowOffset: { width: 0.55, height: 0 }, textShadowRadius: 0.1 };
-
 function juzOfAyah(k: number) {
   let j = 1;
   for (const z of JUZ) if (ayahIndex(z.surah, z.ayah) <= k) j = z.n;
@@ -109,10 +106,10 @@ const Page = memo(function Page({
   const frameH = h - HEAD;
   const innerW = w - 8 - 2 * pad - 10 - MARGIN; // page padding, flower border, frame lines, margin
   const innerH = frameH - 2 * pad - 10;
-  const slot = innerH / 15;
+  const slot = innerH / 13;
   const textH = opening ? slot * 1.25 : slot;
   // one size for the page, smaller only for the few very long printed lines
-  const base = Math.min(((innerW - 12) * 0.96) / 20.2, slot / 1.8) * (opening ? 1.12 : 1);
+  const base = Math.min(((innerW - 12) * 0.96) / 16.2, slot / 1.8) * (opening ? 1.08 : 1);
 
   const first = ayahOf(b.pageFirstAyah[p]);
   const head = surahInfo(first.surah);
@@ -133,7 +130,7 @@ const Page = memo(function Page({
       </View>
       <ImageBackground source={FLOWERS} resizeMode="repeat" style={[styles.flowers, { padding: pad }]}>
         <View style={styles.frameOuter}>
-          <View style={[styles.frameInner, { justifyContent: opening || lines.length === 15 ? 'flex-start' : 'center' }]}>
+          <View style={[styles.frameInner, { justifyContent: opening || lines.length === 13 ? 'flex-start' : 'center' }]}>
             {opening && <ImageBackground source={FLOWERS} resizeMode="repeat" style={styles.panel} />}
             {lines.map((l, n) => {
               if (l[0] === 's') {
@@ -174,7 +171,10 @@ const Page = memo(function Page({
                   height,
                   <View style={styles.bism}>
                     <Image source={CART_BISM} style={styles.fill} resizeMode="stretch" />
-                    <Text allowFontScaling={false} style={[styles.word, BOLD, { fontSize: Math.min(base, height * 0.42) }]}>{bismillah(b)}</Text>
+                    <View>
+                      <Text allowFontScaling={false} style={[styles.word, { fontSize: Math.min(base, height * 0.42) }]}>{bismillah(b)}</Text>
+                      <Text allowFontScaling={false} style={[styles.word, styles.boldCopy, { fontSize: Math.min(base, height * 0.42), left: 0.8 }]}>{bismillah(b)}</Text>
+                    </View>
                   </View>,
                 );
               }
@@ -198,21 +198,34 @@ const Page = memo(function Page({
                 n,
                 textH,
                 <View style={[styles.line, { justifyContent: centred ? 'center' : 'space-between', gap: centred ? fs * 0.35 : 0 }]}>
-                  {groups.map((g, gi) => (
-                    <Text
-                      key={gi}
-                      allowFontScaling={false}
-                      onPress={() => onWord(g.k)}
-                      suppressHighlighting
-                      style={[styles.word, BOLD, { fontSize: fs, paddingHorizontal: fs * 0.45, marginHorizontal: -fs * 0.45 }, g.k === playing && { backgroundColor: PLAYING }]}
-                    >
-                      {g.parts.map((w, i) => (
-                        <Text key={i} style={isMarker(w) ? { color: MARKER } : undefined}>
-                          {endsWithSpacedMark(i ? ` ${w}` : w)}
+                  {groups.map((g, gi) => {
+                    const pad = fs * 0.45;
+                    const parts = g.parts.map((w, i) => (
+                      <Text key={i} style={isMarker(w) ? { color: MARKER } : undefined}>
+                        {endsWithSpacedMark(i ? ` ${w}` : w)}
+                      </Text>
+                    ));
+                    return (
+                      <View key={gi} style={{ marginHorizontal: -pad }}>
+                        <Text
+                          allowFontScaling={false}
+                          onPress={() => onWord(g.k)}
+                          suppressHighlighting
+                          style={[styles.word, { fontSize: fs, paddingHorizontal: pad }, g.k === playing && { backgroundColor: PLAYING }]}
+                        >
+                          {parts}
                         </Text>
-                      ))}
-                    </Text>
-                  ))}
+                        <Text
+                          allowFontScaling={false}
+                          pointerEvents="none"
+                          importantForAccessibility="no"
+                          style={[styles.word, styles.boldCopy, { fontSize: fs, paddingHorizontal: pad, left: Math.max(0.6, fs * 0.035) }]}
+                        >
+                          {parts}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </View>,
                 b.rukuMarks.get(`${p}:${n}`),
               );
@@ -327,7 +340,8 @@ export function MushafScreen({ app }: { app: AppCtx }) {
   }, [app.ayahPlaying]);
 
   const turnTo = (p: number) => {
-    listRef.current?.scrollToIndex({ index: p, animated: false });
+    if (p < 0 || p >= BOOK_PAGES) return;
+    listRef.current?.scrollToIndex({ index: p, animated: Math.abs(p - page) === 1 });
     setPage(p);
     app.setReading({ bookPage: p });
   };
@@ -343,7 +357,7 @@ export function MushafScreen({ app }: { app: AppCtx }) {
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headH = 52;
-  const footH = 28;
+  const footH = 64;
   const pageH = height - insets.top - insets.bottom - headH - footH - 4;
 
   // keep the latest app for the tap handler
@@ -368,14 +382,9 @@ export function MushafScreen({ app }: { app: AppCtx }) {
             {info ? info.name : 'Quran'}
           </Text>
           <Text style={[styles.barSub, { color: t.muted }]} numberOfLines={1}>
-            {b ? `Para ${juzOfAyah(b.pageFirstAyah[page])} · page ${page + 1} of ${BOOK_PAGES}` : '15-line Indo-Pak pages'}
+            {b ? `Para ${juzOfAyah(b.pageFirstAyah[page])} · ${BOOK_PAGES} pages` : '13-line Indo-Pak pages'}
           </Text>
         </View>
-        {b && (
-          <Pressable onPress={() => setJump(true)} accessibilityLabel="Go to a surah, para or page" style={[styles.round, { borderColor: t.line, backgroundColor: t.surface }]}>
-            <Ionicons name="search-outline" size={20} color={t.green} />
-          </Pressable>
-        )}
         {firstAyah && (
           <Pressable
             onPress={() => app.openReader(firstAyah.surah, firstAyah.ayah)}
@@ -428,8 +437,30 @@ export function MushafScreen({ app }: { app: AppCtx }) {
           <JumpSheet visible={jump} onClose={() => setJump(false)} onPage={turnTo} b={b} />
         </>
       )}
-      <View style={{ height: footH, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={[styles.barSub, { color: t.goldText }]}>{b ? 'Swipe to turn the page · tap a word for its ayah' : ''}</Text>
+      <View style={[styles.nav, { height: footH, borderTopColor: t.line }]}>
+        {/* the next page is to the left, as in a printed Quran */}
+        <Pressable
+          disabled={!b || page >= BOOK_PAGES - 1}
+          onPress={() => turnTo(page + 1)}
+          accessibilityLabel="Next page"
+          style={[styles.navBtn, { backgroundColor: t.green, opacity: !b || page >= BOOK_PAGES - 1 ? 0.4 : 1 }]}
+        >
+          <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
+          <Text style={styles.navText}>Next</Text>
+        </Pressable>
+        <Pressable disabled={!b} onPress={() => setJump(true)} accessibilityLabel={`Page ${page + 1} of ${BOOK_PAGES}. Go to a surah, para or page`} style={[styles.pageBtn, { borderColor: t.line, backgroundColor: t.surface }]}>
+          <Text style={[styles.pageBtnText, { color: t.text }]}>{`Page ${page + 1}`}</Text>
+          <Text style={[styles.barSub, { color: t.muted }]}>Tap to go to</Text>
+        </Pressable>
+        <Pressable
+          disabled={!b || page <= 0}
+          onPress={() => turnTo(page - 1)}
+          accessibilityLabel="Previous page"
+          style={[styles.navBtn, { backgroundColor: t.green, opacity: !b || page <= 0 ? 0.4 : 1 }]}
+        >
+          <Text style={styles.navText}>Back</Text>
+          <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
+        </Pressable>
       </View>
     </View>
   );
@@ -440,6 +471,11 @@ const styles = StyleSheet.create({
   round: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   barTitle: { fontFamily: FONTS.semibold, fontSize: 16 },
   barSub: { fontFamily: FONTS.body, fontSize: 12 },
+  nav: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  navBtn: { flex: 1, minHeight: 46, borderRadius: 23, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  navText: { fontFamily: FONTS.bold, fontSize: 15, color: '#FFFFFF' },
+  pageBtn: { flex: 1.1, minHeight: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pageBtnText: { fontFamily: FONTS.bold, fontSize: 15 },
   retry: { padding: 14, borderRadius: 14, borderWidth: 1 },
 
   head: { height: HEAD, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
@@ -456,6 +492,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, justifyContent: 'center', paddingHorizontal: 6 },
   line: { flexDirection: 'row-reverse', alignItems: 'center' },
   word: { fontFamily: BOOK_FONT, color: INK },
+  boldCopy: { position: 'absolute', top: 0 },
 
   ruku: { alignItems: 'center' },
   rukuNum: { fontFamily: BOOK_FONT, fontSize: 9, lineHeight: 11, color: INK, includeFontPadding: false },
