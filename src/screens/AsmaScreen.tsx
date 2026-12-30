@@ -3,7 +3,8 @@
 // and a "memorised" tick. Everything is saved on the phone, including where you stopped.
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ASMA } from '../asmaData';
@@ -12,6 +13,13 @@ import { FONTS } from '../theme';
 import { AppCtx } from '../types';
 
 const KEY = 'asma.v1';
+// The 99 names recited by the owner's daughter (with the duas at the start and end), cleaned of background noise.
+const RECITATION = require('../../assets/asma/asma-ul-husna.mp3');
+// When each name starts in the recitation (seconds, one per name, in order). Empty until marked; then the list
+// highlights the name being recited.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const TIMINGS: { starts: number[] } = require('../../assets/asma/timings.json');
+const HAS_TIMINGS = TIMINGS.starts.length === ASMA.length;
 const TARGETS = [11, 33, 99, 100];
 const BG = '#0F3D2E';
 const GOLD = '#D4AF63';
@@ -24,6 +32,7 @@ export function AsmaScreen({ app }: { app: AppCtx }) {
   const [s, setS] = useState<Saved>(EMPTY);
   const [reveal, setReveal] = useState(false);
   const [grid, setGrid] = useState(false);
+  const [list, setList] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -108,6 +117,9 @@ export function AsmaScreen({ app }: { app: AppCtx }) {
         >
           <Ionicons name={s.hide ? 'eye-off-outline' : 'eye-outline'} size={20} color="#FFFFFF" />
         </Pressable>
+        <Pressable onPress={() => setList(true)} accessibilityLabel="All 99 names, with Listen" style={styles.circle}>
+          <Ionicons name="list-outline" size={20} color="#FFFFFF" />
+        </Pressable>
         <Pressable onPress={() => setGrid(true)} accessibilityLabel="Go to a name by number" style={styles.circle}>
           <Ionicons name="grid-outline" size={19} color="#FFFFFF" />
         </Pressable>
@@ -165,6 +177,17 @@ export function AsmaScreen({ app }: { app: AppCtx }) {
       </View>
       <Text style={styles.hint}>Swipe the card to go next or back</Text>
 
+      <AsmaList
+        app={app}
+        visible={list}
+        onClose={() => setList(false)}
+        onOpen={(k) => {
+          setList(false);
+          go(k);
+        }}
+        learned={s.learned}
+      />
+
       <Modal visible={grid} transparent animationType="fade" onRequestClose={() => setGrid(false)} statusBarTranslucent>
         <Pressable style={styles.scrim} onPress={() => setGrid(false)} accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
@@ -199,7 +222,119 @@ export function AsmaScreen({ app }: { app: AppCtx }) {
   );
 }
 
+/** All 99 names in one list, with Listen: plays the recitation and highlights the name being recited. */
+function AsmaList({
+  app,
+  visible,
+  onClose,
+  onOpen,
+  learned,
+}: {
+  app: AppCtx;
+  visible: boolean;
+  onClose: () => void;
+  onOpen: (i: number) => void;
+  learned: number[];
+}) {
+  const insets = useSafeAreaInsets();
+  const player = useAudioPlayer(RECITATION, { updateInterval: 250 });
+  const st = useAudioPlayerStatus(player);
+  const listRef = useRef<FlatList<(typeof ASMA)[number]>>(null);
+  const t = st.currentTime ?? 0;
+  const now = useMemo(() => {
+    if (!HAS_TIMINGS || !st.playing && t === 0) return -1;
+    let i = -1;
+    for (let k = 0; k < TIMINGS.starts.length; k++) if (TIMINGS.starts[k] <= t) i = k;
+    return i;
+  }, [t, st.playing]);
+  useEffect(() => {
+    if (now >= 0 && visible) listRef.current?.scrollToIndex({ index: now, animated: true, viewPosition: 0.35 });
+  }, [now, visible]);
+  useEffect(() => {
+    if (st.didJustFinish) {
+      player.pause();
+      player.seekTo(0);
+    }
+  }, [st.didJustFinish, player]);
+  const listen = useCallback(() => {
+    if (st.playing) return player.pause();
+    // the recitation or tafseer stops while the names play
+    if (app.playing) app.playPause();
+    if (app.taf.playing) app.tafToggle();
+    player.play();
+  }, [st.playing, player, app]);
+  const close = () => {
+    player.pause();
+    onClose();
+  };
+  const mm = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={close} statusBarTranslucent>
+      <View style={[styles.listRoot, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+        <View style={styles.top}>
+          <Pressable onPress={close} accessibilityLabel="Close the list" style={styles.circle}>
+            <Ionicons name="close" size={22} color="#FFFFFF" />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>The 99 Names</Text>
+            <Text style={styles.sub}>Tap a name to memorise it</Text>
+          </View>
+        </View>
+        <Pressable onPress={listen} style={styles.listenBtn} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause' : 'Listen to the 99 names'}>
+          <Ionicons name={st.playing ? 'pause' : 'play'} size={22} color={BG} />
+          <Text style={styles.listenText}>{st.playing ? 'Pause' : t > 0 ? 'Continue' : 'Listen'}</Text>
+          <Text style={styles.listenTime}>{st.duration ? `${mm(t)} / ${mm(st.duration)}` : ''}</Text>
+        </Pressable>
+        <FlatList
+          ref={listRef}
+          data={ASMA}
+          keyExtractor={(x) => String(x.n)}
+          onScrollToIndexFailed={() => {}}
+          contentContainerStyle={{ paddingBottom: 24 }}
+          ListFooterComponent={
+            <Text style={styles.listNote}>
+              {"This well-known list is from Jami' at-Tirmidhi 3507; scholars differ on the list itself. Recited by the family of the app's maker."}
+            </Text>
+          }
+          renderItem={({ item, index }) => {
+            const on = index === now;
+            const ok = learned.includes(item.n);
+            return (
+              <Pressable onPress={() => onOpen(index)} style={[styles.listRow, on && styles.listRowOn]} accessibilityLabel={`${item.n}, ${item.tr}, ${item.en}`}>
+                <View style={[styles.listNum, ok && { backgroundColor: GOLD }]}>
+                  <Text style={[styles.listNumText, ok && { color: BG }]}>{item.n}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.listTr, on && { color: BG }]}>{item.tr}</Text>
+                  <Text style={[styles.listEn, on && { color: BG }]} numberOfLines={2}>
+                    {item.en}
+                  </Text>
+                  <Text style={[styles.listUr, on && { color: BG }]}>{item.ur}</Text>
+                </View>
+                <Text style={[styles.listAr, on && { color: BG }]}>{item.ar}</Text>
+              </Pressable>
+            );
+          }}
+        />
+      </View>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
+  listRoot: { flex: 1, backgroundColor: BG, paddingHorizontal: 16 },
+  listenBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 12, minHeight: 50, borderRadius: 25, backgroundColor: GOLD, paddingHorizontal: 20 },
+  listenText: { fontFamily: FONTS.bold, fontSize: 16, color: BG },
+  listenTime: { flex: 1, textAlign: 'right', fontFamily: FONTS.semibold, fontSize: 13, color: BG },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14, marginBottom: 6, backgroundColor: 'rgba(255,255,255,0.06)' },
+  listRowOn: { backgroundColor: GOLD },
+  listNum: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(212,175,99,0.7)', alignItems: 'center', justifyContent: 'center' },
+  listNumText: { fontFamily: FONTS.semibold, fontSize: 13, color: GOLD },
+  listTr: { fontFamily: FONTS.bold, fontSize: 15, color: '#FFFFFF' },
+  listEn: { fontFamily: FONTS.body, fontSize: 12, color: 'rgba(255,255,255,0.8)' },
+  listUr: { fontFamily: FONTS.urdu, fontSize: 13, lineHeight: 28, color: 'rgba(255,255,255,0.9)', textAlign: 'right' },
+  listAr: { fontFamily: FONTS.arabic, fontSize: 26, lineHeight: 48, color: '#FFFFFF' },
+  listNote: { fontFamily: FONTS.body, fontSize: 12, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginTop: 12, paddingHorizontal: 12 },
   root: { flex: 1, backgroundColor: BG, paddingHorizontal: 20 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   circle: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', justifyContent: 'center' },

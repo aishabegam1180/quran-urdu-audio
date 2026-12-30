@@ -5,7 +5,6 @@ import { File } from 'expo-file-system';
 import * as Font from 'expo-font';
 import { recordError } from './crash';
 import { SURAH_START } from './quran';
-import { JUZ } from './surahs';
 
 export const BOOK_FONT = 'IndoPakNastaleeqQUL';
 export const BOOK_PAGES = 847;
@@ -24,7 +23,13 @@ const LAYOUT: Layout = require('../assets/mushaf/mushaf13-layout.json');
  *  ruku number in the para]. */
 export type RukuMark = [number, number, number];
 
-type Marks = { rukuEnds: number[]; surah: [number, number][] };
+type Marks = {
+  rukuEnds: number[];
+  surah: [number, number][];
+  paraStarts: number[];
+  paraNames: string[];
+  manzilStarts: number[];
+};
 // Ruku ends (ayah, Quran order 0–6235) read by script from the ruku sign (ع) in the QUL Indo-Pak text itself,
 // so the margin always matches the signs in the lines (558 rukus). Makki/Madani and revelation order of each
 // surah from the open quran-meta data (MIT, github.com/quran-center/quran-meta).
@@ -32,6 +37,26 @@ type Marks = { rukuEnds: number[]; surah: [number, number][] };
 const MARKS: Marks = require('../assets/mushaf/marks.json');
 
 /** Makki (true) or Madani, and the order of revelation, of a surah. */
+// Paras as in Indo-Pak Qurans: where each starts is read by script from the para-end sign in the QUL text
+// (7 paras start an ayah or more apart from the Madinah mushaf, e.g. para 4 at 3:92, para 21 at 29:45).
+// Each para's name is its opening words, copied from the same text. Manzils (7) from quran-meta.
+export const PARA_STARTS = MARKS.paraStarts;
+export const PARA_NAMES = MARKS.paraNames;
+
+/** The para (1–30) an ayah (Quran order 0–6235) belongs to, as in Indo-Pak Qurans. */
+export function paraOf(k: number) {
+  let j = 0;
+  while (j + 1 < PARA_STARTS.length && PARA_STARTS[j + 1] <= k) j++;
+  return j + 1;
+}
+
+/** The manzil (1–7) of an ayah. */
+export function manzilOf(k: number) {
+  let j = 0;
+  while (j + 1 < MARKS.manzilStarts.length && MARKS.manzilStarts[j + 1] <= k) j++;
+  return j + 1;
+}
+
 export function surahKind(surah: number) {
   const m = MARKS.surah[surah - 1] ?? [1, 0];
   return { makki: m[0] === 1, order: m[1] };
@@ -106,12 +131,7 @@ export function loadBook(): Promise<Book> {
           if (typeof l[0] === 'number') for (let id = l[0]; id <= (l[1] as number); id++) wordLine.set(id, `${p}:${n}`);
         }),
       );
-      const juzStart = JUZ.map((z) => SURAH_START[z.surah - 1] + z.ayah - 1);
-      const juzOf = (k: number) => {
-        let j = 0;
-        while (j + 1 < juzStart.length && juzStart[j + 1] <= k) j++;
-        return j;
-      };
+      const juzOf = (k: number) => paraOf(k) - 1;
       const rukuMarks = new Map<string, RukuMark[]>();
       const surahRukus = new Int16Array(114);
       let prevEnd = -1;

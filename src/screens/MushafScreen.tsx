@@ -1,8 +1,9 @@
 // Quran book view: the 13-line Indo-Pak pages (Taj Company print, 847 pages), swiped right-to-left like the printed
-// Quran, in the printed style: a flower border round every page (wider on the two opening pages, which also get a
-// flower panel), every line in its own ruled box, surah titles in a cartouche with the ayah and ruku counts beside
-// them, bismillah in a cartouche, and the ruku marks in the margin (number in the surah, ayahs in the ruku, number
-// in the para). The Quran words are shown exactly as in the QUL text, made a little bolder like print.
+// Quran, in the printed style: a thin grey patterned frame with the para name, page number and surah name at the
+// top and the manzil at the foot; hairline rules between lines; ruku signs on the right-hand border (number in the
+// surah, ayahs in the ruku, number in the para); surah titles in a cartouche with the ayah and ruku counts beside
+// them, bismillah in a cartouche; the two opening pages in a coloured flower frame. The Quran words are shown
+// exactly as in the QUL text, drawn bold like print.
 // Tap a word to open that ayah's options (tafseer, bookmark, note, play). The ayah being recited is highlighted.
 import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -22,7 +23,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ayahOf, Book, BOOK_FONT, BOOK_PAGES, bookLoaded, loadBook, RukuMark, surahKind } from '../mushaf';
+import { ayahOf, Book, BOOK_FONT, BOOK_PAGES, bookLoaded, loadBook, manzilOf, PARA_NAMES, PARA_STARTS, paraOf, RukuMark, surahKind } from '../mushaf';
 import { ayahIndex } from '../quran';
 import { JUZ, SURAHS, surahInfo } from '../surahs';
 import { FONTS } from '../theme';
@@ -30,6 +31,7 @@ import { AppCtx } from '../types';
 
 const PAGES = Array.from({ length: BOOK_PAGES }, (_, i) => i);
 const FLOWERS = require('../../assets/mushaf/flowers.png');
+const FRAME = require('../../assets/mushaf/frame.png');
 const CART_TITLE = require('../../assets/mushaf/cartouche-title.png');
 const CART_SIDE = require('../../assets/mushaf/cartouche-side.png');
 const CART_BISM = require('../../assets/mushaf/cartouche-bismillah.png');
@@ -40,8 +42,6 @@ const GOLD = '#C9962B';
 const PAPER = '#FFFDF7';
 const MARKER = '#1D5B3A';
 const PLAYING = 'rgba(201,150,43,0.28)';
-const MARGIN = 28; // the margin column for the ruku marks
-const HEAD = 26; // the line above the frame: surah, page, para
 
 const DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 const urduNum = (n: number) => String(n).replace(/\d/g, (d) => DIGITS[Number(d)]);
@@ -71,12 +71,6 @@ const endsWithSpacedMark = (w: string) => w.replace(/ ([\u0610-\u061A\u064B-\u06
 // an ayah-end sign (circle with the number, and any ruku or sajda sign) rather than a word
 const isMarker = (w: string) => /[\uF500-\uF8FF]/.test(w) && !/[\u0621-\u064A\u0671-\u06D3]/.test(w);
 
-function juzOfAyah(k: number) {
-  let j = 1;
-  for (const z of JUZ) if (ayahIndex(z.surah, z.ayah) <= k) j = z.n;
-  return j;
-}
-
 function RukuSign({ m }: { m: RukuMark }) {
   const [inSurah, ayahs, inPara] = m;
   return (
@@ -87,14 +81,45 @@ function RukuSign({ m }: { m: RukuMark }) {
       hitSlop={6}
     >
       <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(inSurah)}</Text>
-      <View style={styles.rukuMid}>
-        <Text allowFontScaling={false} style={styles.rukuAin}>ع</Text>
-        <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(ayahs)}</Text>
-      </View>
+      <Text allowFontScaling={false} style={styles.rukuAin}>ع</Text>
+      <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(ayahs)}</Text>
       <Text allowFontScaling={false} style={styles.rukuNum}>{urduNum(inPara)}</Text>
     </Pressable>
   );
 }
+
+/** Quran words drawn bold: the piece itself (tappable), then three copies a hair apart. */
+function BoldText({ fs, pad, onPress, highlight, children }: { fs: number; pad: number; onPress?: () => void; highlight?: boolean; children: React.ReactNode }) {
+  return (
+    <View style={{ marginHorizontal: -pad }}>
+      <Text
+        allowFontScaling={false}
+        onPress={onPress}
+        suppressHighlighting
+        style={[styles.word, { fontSize: fs, paddingHorizontal: pad }, highlight && { backgroundColor: PLAYING }]}
+      >
+        {children}
+      </Text>
+      {boldOffsets(fs).map(([dx, dy], c) => (
+        <Text
+          key={c}
+          allowFontScaling={false}
+          pointerEvents="none"
+          importantForAccessibility="no"
+          style={[styles.word, styles.boldCopy, { fontSize: fs, paddingHorizontal: pad, left: dx, top: dy }]}
+        >
+          {children}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+// page frame sizes (dp)
+const BAND = 7; // the grey patterned band round a page
+const BAND_R = 24; // on the right it is wider: the ruku signs sit on it, as in print
+const HEADH = 30; // header inside the frame: para · page · surah
+const FOOTH = 26; // footer: manzil
 
 const Page = memo(function Page({
   b,
@@ -112,144 +137,135 @@ const Page = memo(function Page({
   onWord: (k: number) => void;
 }) {
   const lines = b.pages[p];
-  const opening = p < 2; // Al-Fatiha and the start of Al-Baqarah, as in print
-  const pad = opening ? 16 : 8;
-  const frameH = h - HEAD;
-  const innerW = w - 8 - 2 * pad - 10 - MARGIN; // page padding, flower border, frame lines, margin
-  const innerH = frameH - 2 * pad - 10;
-  const slot = innerH / 13;
-  const textH = opening ? slot * 1.25 : slot;
-  // one size for the page, smaller only for the few very long printed lines
-  const base = Math.min(((innerW - 12) * 0.96) / 16.2, slot / 1.8) * (opening ? 1.08 : 1);
+  const opening = p < 2; // Al-Fatiha and the start of Al-Baqarah: flower frame, as in print
+  const k0 = b.pageFirstAyah[p];
+  const first = ayahOf(k0);
+  const para = paraOf(k0);
 
-  const first = ayahOf(b.pageFirstAyah[p]);
-  const head = surahInfo(first.surah);
+  const innerW = opening ? w - 2 * 22 - 4 - 12 : w - BAND - BAND_R - 3 - 6; // width the words can use
+  const linesH = h - 2 * BAND - 3 - HEADH - FOOTH;
+  const slot = linesH / 13;
+  const lineH = opening ? slot * 1.3 : slot;
+  // the letters as big as the page allows: most lines fill the width at this size; a few long ones are a little smaller
+  const base = Math.min((innerW * 0.97) / 13.2, lineH / 1.75);
 
-  const row = (n: number, height: number, body: React.ReactNode, mark?: RukuMark[]) => (
-    <View key={n} style={[styles.row, { height }]}>
-      <View style={styles.margin}>{mark?.map((m, i) => <RukuSign key={i} m={m} />)}</View>
-      <View style={styles.cell}>{body}</View>
-    </View>
-  );
+  const title = (s: number, height: number) => {
+    const info = surahInfo(s);
+    const kind = surahKind(s);
+    const sideW = innerW * 0.17;
+    const titleW = innerW - 2 * sideW - 12 - height * 0.8; // less the cartouche's pointed ends
+    const fs = Math.min(height * 0.32, titleW / 13.5);
+    const sideFs = Math.min(height * 0.2, sideW / 6);
+    return (
+      <View style={[styles.titleRow, { height }]}>
+        <View style={styles.side}>
+          <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
+          <Text allowFontScaling={false} style={[styles.sideText, { fontSize: sideFs, lineHeight: sideFs * 1.7 }]}>{`رُكُوْعَاتُهَا\n${urduNum(b.surahRukus[s - 1])}`}</Text>
+        </View>
+        <View style={[styles.title, { paddingHorizontal: height * 0.4 }]}>
+          <Image source={CART_TITLE} style={styles.fill} resizeMode="stretch" />
+          <Text allowFontScaling={false} style={[styles.titleText, { fontSize: fs }]} numberOfLines={1} adjustsFontSizeToFit>
+            {`﴿${urduNum(s)}﴾ سُوْرَةُ ${info.ar} ${kind.makki ? 'مَكِّيَّةٌ' : 'مَدَنِيَّةٌ'} ﴿${urduNum(kind.order)}﴾`}
+          </Text>
+        </View>
+        <View style={styles.side}>
+          <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
+          <Text allowFontScaling={false} style={[styles.sideText, { fontSize: sideFs, lineHeight: sideFs * 1.7 }]}>{`اٰيَاتُهَا\n${urduNum(info.ayahs)}`}</Text>
+        </View>
+      </View>
+    );
+  };
+
+  const bism = (height: number) => {
+    const fs = Math.min(base, height * 0.42);
+    return (
+      <View style={[styles.bism, { height }]}>
+        <Image source={CART_BISM} style={styles.fill} resizeMode="stretch" />
+        <BoldText fs={fs} pad={0}>
+          {bismillah(b)}
+        </BoldText>
+      </View>
+    );
+  };
+
+  const textLine = (l: number[], n: number, height: number, last: boolean) => {
+    const [firstId, lastId, centred, lw] = l;
+    const fs = Math.min(base, (innerW * 0.97) / lw);
+    // Words are laid out across the line (stretched edge to edge like print). A sign that comes after a word
+    // (an ayah-end circle with its waqf or ruku sign, or a waqf sign) stays in the same piece as that word, so the
+    // font places it exactly as in print; drawn on its own, Android drops it. Each piece gets a little room on
+    // both sides because the font draws waqf signs reaching over the space next to them.
+    const groups: { k: number; parts: string[] }[] = [];
+    for (let id = firstId; id <= lastId; id++) {
+      const word = b.words[id - 1];
+      const k = b.wordAyah[id];
+      if (startsWithMark(word) && groups.length) groups[groups.length - 1].parts.push(word);
+      else groups.push({ k, parts: [startsWithMark(word) ? `\u00A0${word}` : word] });
+    }
+    return (
+      <View key={n} style={[styles.textRow, { height }, last && { borderBottomWidth: 0 }]}>
+        <View style={[styles.line, { justifyContent: centred ? 'center' : 'space-between', gap: centred ? fs * 0.35 : 0 }]}>
+          {groups.map((g, gi) => (
+            <BoldText key={gi} fs={fs} pad={fs * 0.45} onPress={() => onWord(g.k)} highlight={g.k === playing}>
+              {g.parts.map((w2, i) => (
+                <Text key={i} style={isMarker(w2) ? { color: MARKER } : undefined}>
+                  {endsWithSpacedMark(i ? ` ${w2}` : w2)}
+                </Text>
+              ))}
+            </BoldText>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const body = (height: (kind: 's' | 'b' | 't') => number) =>
+    lines.map((l, n) => {
+      if (l[0] === 's') return <View key={n}>{title(l[1] as number, height('s'))}</View>;
+      if (l[0] === 'b') return <View key={n}>{bism(height('b'))}</View>;
+      return textLine(l as number[], n, height('t'), n === lines.length - 1);
+    });
+
+  if (opening) {
+    // the coloured flower frame all round a cream panel with the surah title, bismillah and the first lines
+    return (
+      <View style={{ width: w, height: h, backgroundColor: PAPER }}>
+        <ImageBackground source={FLOWERS} resizeMode="repeat" style={styles.openFlowers}>
+          <View style={styles.openPanel}>{body((kind) => (kind === 's' ? slot * 1.45 : kind === 'b' ? slot * 1.3 : lineH))}</View>
+        </ImageBackground>
+      </View>
+    );
+  }
+
+  // where each ruku sign goes on the right-hand band, next to its line
+  const marks: { top: number; m: RukuMark }[] = [];
+  lines.forEach((_, n) => b.rukuMarks.get(`${p}:${n}`)?.forEach((m, i) => marks.push({ top: n * slot + i * 6, m })));
+  const fewer = lines.length < 13; // the last page: lines in the middle
+  const offset = fewer ? ((13 - lines.length) * slot) / 2 : 0;
 
   return (
-    <View style={{ width: w, height: h, paddingHorizontal: 4, backgroundColor: PAPER }}>
-      <View style={styles.head}>
-        <Text allowFontScaling={false} style={styles.headQ}>{`سُوْرَةُ ${head.ar}`}</Text>
-        <Text allowFontScaling={false} style={styles.headNum}>{urduNum(p + 1)}</Text>
-        <Text allowFontScaling={false} style={styles.headUr}>{`پارہ ${urduNum(juzOfAyah(b.pageFirstAyah[p]))}`}</Text>
-      </View>
-      <ImageBackground source={FLOWERS} resizeMode="repeat" style={[styles.flowers, { padding: pad }]}>
-        <View style={styles.frameOuter}>
-          <View style={[styles.frameInner, { justifyContent: opening || lines.length === 13 ? 'flex-start' : 'center' }]}>
-            {opening && <ImageBackground source={FLOWERS} resizeMode="repeat" style={styles.panel} />}
-            {lines.map((l, n) => {
-              if (l[0] === 's') {
-                const s = l[1] as number;
-                const info = surahInfo(s);
-                const kind = surahKind(s);
-                const height = opening ? slot * 1.3 : slot;
-                const rowW = innerW - 12; // the cell's width
-                const sideW = rowW * 0.17;
-                const titleW = rowW - 2 * sideW - 12 - height * 0.8; // less the cartouche's pointed ends
-                const fs = Math.min(height * 0.32, titleW / 13.5);
-                const sideFs = Math.min(height * 0.2, sideW / 6);
-                return row(
-                  n,
-                  height,
-                  <View style={styles.titleRow}>
-                    <View style={styles.side}>
-                      <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
-                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: sideFs, lineHeight: sideFs * 1.7 }]}>{`رُكُوْعَاتُهَا\n${urduNum(b.surahRukus[s - 1])}`}</Text>
-                    </View>
-                    <View style={[styles.title, { paddingHorizontal: height * 0.4 }]}>
-                      <Image source={CART_TITLE} style={styles.fill} resizeMode="stretch" />
-                      <Text allowFontScaling={false} style={[styles.titleText, { fontSize: fs }]} numberOfLines={1} adjustsFontSizeToFit>
-                        {`﴿${urduNum(s)}﴾ سُوْرَةُ ${info.ar} ${kind.makki ? 'مَكِّيَّةٌ' : 'مَدَنِيَّةٌ'} ﴿${urduNum(kind.order)}﴾`}
-                      </Text>
-                    </View>
-                    <View style={styles.side}>
-                      <Image source={CART_SIDE} style={styles.fill} resizeMode="stretch" />
-                      <Text allowFontScaling={false} style={[styles.sideText, { fontSize: sideFs, lineHeight: sideFs * 1.7 }]}>{`اٰيَاتُهَا\n${urduNum(info.ayahs)}`}</Text>
-                    </View>
-                  </View>,
-                );
-              }
-              if (l[0] === 'b') {
-                const height = opening ? slot * 1.2 : slot;
-                return row(
-                  n,
-                  height,
-                  <View style={styles.bism}>
-                    <Image source={CART_BISM} style={styles.fill} resizeMode="stretch" />
-                    <View>
-                      <Text allowFontScaling={false} style={[styles.word, { fontSize: Math.min(base, height * 0.42) }]}>{bismillah(b)}</Text>
-                      {boldOffsets(Math.min(base, height * 0.42)).map(([dx, dy], c) => (
-                        <Text key={c} allowFontScaling={false} style={[styles.word, styles.boldCopy, { fontSize: Math.min(base, height * 0.42), left: dx, top: dy }]}>
-                          {bismillah(b)}
-                        </Text>
-                      ))}
-                    </View>
-                  </View>,
-                );
-              }
-              const [firstId, lastId, centred, lw] = l as [number, number, number, number];
-              const fs = Math.min(base, ((innerW - 12) * 0.95) / lw);
-              const ids = [];
-              for (let id = firstId; id <= lastId; id++) ids.push(id);
-              // Words are laid out across the line (stretched edge to edge like print). Each piece gets a little room
-              // on both sides: the font draws waqf signs reaching back over the space before them, and the phone
-              // would cut off anything drawn outside a piece. A sign that comes after a
-              // word (an ayah-end circle with its waqf or ruku sign, or a waqf sign) is kept in the same piece
-              // as that word, so the font places it exactly as in print; drawn on its own, Android drops it.
-              const groups: { k: number; parts: string[] }[] = [];
-              for (const id of ids) {
-                const word = b.words[id - 1];
-                const k = b.wordAyah[id];
-                if (startsWithMark(word) && groups.length) groups[groups.length - 1].parts.push(word);
-                else groups.push({ k, parts: [startsWithMark(word) ? `\u00A0${word}` : word] });
-              }
-              return row(
-                n,
-                textH,
-                <View style={[styles.line, { justifyContent: centred ? 'center' : 'space-between', gap: centred ? fs * 0.35 : 0 }]}>
-                  {groups.map((g, gi) => {
-                    const pad = fs * 0.45;
-                    const parts = g.parts.map((w, i) => (
-                      <Text key={i} style={isMarker(w) ? { color: MARKER } : undefined}>
-                        {endsWithSpacedMark(i ? ` ${w}` : w)}
-                      </Text>
-                    ));
-                    return (
-                      <View key={gi} style={{ marginHorizontal: -pad }}>
-                        <Text
-                          allowFontScaling={false}
-                          onPress={() => onWord(g.k)}
-                          suppressHighlighting
-                          style={[styles.word, { fontSize: fs, paddingHorizontal: pad }, g.k === playing && { backgroundColor: PLAYING }]}
-                        >
-                          {parts}
-                        </Text>
-                        {boldOffsets(fs).map(([dx, dy], c) => (
-                          <Text
-                            key={c}
-                            allowFontScaling={false}
-                            pointerEvents="none"
-                            importantForAccessibility="no"
-                            style={[styles.word, styles.boldCopy, { fontSize: fs, paddingHorizontal: pad, left: dx, top: dy }]}
-                          >
-                            {parts}
-                          </Text>
-                        ))}
-                      </View>
-                    );
-                  })}
-                </View>,
-                b.rukuMarks.get(`${p}:${n}`),
-              );
-            })}
+    <View style={{ width: w, height: h, backgroundColor: PAPER }}>
+      <ImageBackground source={FRAME} resizeMode="repeat" style={styles.band}>
+        <View style={styles.inner}>
+          <View style={[styles.head, { height: HEADH }]}>
+            <Text allowFontScaling={false} style={styles.headQ} numberOfLines={1}>{`${surahInfo(first.surah).ar} ${urduNum(first.surah)}`}</Text>
+            <View style={styles.pageOval}>
+              <Text allowFontScaling={false} style={styles.headQ}>{urduNum(p + 1)}</Text>
+            </View>
+            <Text allowFontScaling={false} style={styles.headQ} numberOfLines={1}>{`${PARA_NAMES[para - 1]} ${urduNum(para)}`}</Text>
+          </View>
+          <View style={{ height: linesH, justifyContent: fewer ? 'center' : 'flex-start' }}>{body(() => slot)}</View>
+          <View style={[styles.foot, { height: FOOTH }]}>
+            <View style={styles.pageOval}>
+              <Text allowFontScaling={false} style={styles.footText}>{`مَنْزِل ${urduNum(manzilOf(k0))}`}</Text>
+            </View>
           </View>
         </View>
+        {marks.map(({ top, m }, i) => (
+          <View key={i} style={[styles.rukuAt, { top: BAND + 1.5 + HEADH + offset + top + slot / 2 - 26 }]}>
+            <RukuSign m={m} />
+          </View>
+        ))}
       </ImageBackground>
     </View>
   );
@@ -271,7 +287,7 @@ function JumpSheet({ visible, onClose, onPage, b }: { visible: boolean; onClose:
   const items =
     tab === 'surah'
       ? SURAHS.map((s) => ({ key: `s${s.n}`, n: s.n, en: s.name, ar: s.ar, page: b.ayahPage[ayahIndex(s.n, 1)] }))
-      : JUZ.map((z) => ({ key: `j${z.n}`, n: z.n, en: z.name, ar: '', page: b.ayahPage[ayahIndex(z.surah, z.ayah)] }));
+      : JUZ.map((z, i) => ({ key: `j${z.n}`, n: z.n, en: z.name, ar: PARA_NAMES[i], page: b.ayahPage[PARA_STARTS[i]] }));
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
@@ -400,7 +416,7 @@ export function MushafScreen({ app }: { app: AppCtx }) {
             {info ? info.name : 'Quran'}
           </Text>
           <Text style={[styles.barSub, { color: t.muted }]} numberOfLines={1}>
-            {b ? `Para ${juzOfAyah(b.pageFirstAyah[page])} · ${BOOK_PAGES} pages` : '13-line Indo-Pak pages'}
+            {b ? `Para ${paraOf(b.pageFirstAyah[page])} · ${BOOK_PAGES} pages` : '13-line Indo-Pak pages'}
           </Text>
         </View>
         {firstAyah && (
@@ -496,34 +512,33 @@ const styles = StyleSheet.create({
   pageBtnText: { fontFamily: FONTS.bold, fontSize: 15 },
   retry: { padding: 14, borderRadius: 14, borderWidth: 1 },
 
-  head: { height: HEAD, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10 },
-  headQ: { fontFamily: BOOK_FONT, fontSize: 15, color: INK },
-  headNum: { fontFamily: BOOK_FONT, fontSize: 15, color: INK },
-  headUr: { fontFamily: FONTS.urdu, fontSize: 11, color: INK, lineHeight: 24 },
-  flowers: { flex: 1, borderWidth: 1, borderColor: INK, marginBottom: 2 },
-  frameOuter: { flex: 1, borderWidth: 2, borderColor: INK, padding: 2, backgroundColor: GOLD },
-  frameInner: { flex: 1, borderWidth: 1.5, borderColor: INK, backgroundColor: PAPER, overflow: 'hidden' },
-  panel: { flex: 1, borderBottomWidth: 1.5, borderColor: INK },
+  band: { flex: 1, paddingTop: BAND, paddingBottom: BAND, paddingLeft: BAND, paddingRight: BAND_R, borderWidth: 1, borderColor: INK },
+  inner: { flex: 1, borderWidth: 1.5, borderColor: INK, backgroundColor: PAPER, overflow: 'hidden' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, borderBottomWidth: 1.2, borderColor: INK },
+  headQ: { fontFamily: BOOK_FONT, fontSize: 15, color: INK, maxWidth: '40%' },
+  pageOval: { minWidth: 40, paddingHorizontal: 12, borderWidth: 1, borderColor: INK, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  foot: { alignItems: 'center', justifyContent: 'center', borderTopWidth: 1.2, borderColor: INK },
+  footText: { fontFamily: BOOK_FONT, fontSize: 13, color: INK },
+  openFlowers: { flex: 1, padding: 22, justifyContent: 'center', borderWidth: 1.5, borderColor: INK },
+  openPanel: { backgroundColor: PAPER, borderWidth: 2, borderColor: INK, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 6, shadowColor: GOLD },
 
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: INK },
-  margin: { width: MARGIN, borderRightWidth: 1, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
-  cell: { flex: 1, justifyContent: 'center', paddingHorizontal: 6 },
+  textRow: { justifyContent: 'center', paddingHorizontal: 3, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderColor: '#CFC3A0' },
   line: { flexDirection: 'row-reverse', alignItems: 'center' },
   word: { fontFamily: BOOK_FONT, color: INK },
   boldCopy: { position: 'absolute', top: 0 },
 
-  ruku: { alignItems: 'center' },
-  rukuNum: { fontFamily: BOOK_FONT, fontSize: 9, lineHeight: 11, color: INK, includeFontPadding: false },
-  rukuMid: { flexDirection: 'row-reverse', alignItems: 'center', gap: 1 },
-  rukuAin: { fontFamily: BOOK_FONT, fontSize: 15, lineHeight: 17, color: MARKER, includeFontPadding: false },
+  rukuAt: { position: 'absolute', right: 2, width: BAND_R - 4, alignItems: 'center' },
+  ruku: { alignItems: 'center', backgroundColor: PAPER, borderWidth: 1, borderColor: INK, borderRadius: 8, paddingVertical: 2, width: '100%' },
+  rukuNum: { fontFamily: BOOK_FONT, fontSize: 8, lineHeight: 10, color: INK, includeFontPadding: false },
+  rukuAin: { fontFamily: BOOK_FONT, fontSize: 13, lineHeight: 15, color: MARKER, includeFontPadding: false },
 
-  titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 3 },
   title: { flex: 1, height: '82%', alignItems: 'center', justifyContent: 'center' },
   titleText: { fontFamily: BOOK_FONT, color: INK, textAlign: 'center' },
   side: { width: '17%', height: '86%', alignItems: 'center', justifyContent: 'center' },
   sideText: { fontFamily: BOOK_FONT, color: INK, textAlign: 'center', lineHeight: undefined },
   fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
-  bism: { flex: 1, marginVertical: 5, marginHorizontal: '6%', alignItems: 'center', justifyContent: 'center' },
+  bism: { marginHorizontal: '6%', paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
 
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16 },

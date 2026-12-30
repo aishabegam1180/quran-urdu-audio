@@ -23,7 +23,7 @@ const CREDITS: [string, string][] = [
   ['Tafseer audio', TAFSEER_AUDIO_CREDIT],
   ['Duas from the Quran', 'Arabic text as above. Which ayahs are duas and where each starts: QuranWBW.com, matched with the Tanzil Project text (tanzil.net). Urdu by Fateh Muhammad Jalandhari, English by Saheeh International'],
   ['Morning and evening azkar', "From Hisn al-Muslim by Sa'id al-Qahtani, via the open 'Morning and Evening Adhkar DB', © 2024 Seen Arabic (MIT licence)"],
-  ['Asma ul Husna (99 Names of Allah)', "Order based on Jami' at-Tirmidhi 3507 (sunnah.com). Arabic, transliteration and English and Urdu meanings from the open '99 Names' project by Team Sazen (github.com/teamsazen/asmaulhusna), © 2026 99 Names contributors (MIT licence)"],
+  ['Asma ul Husna (99 Names of Allah)', "Order based on Jami' at-Tirmidhi 3507 (sunnah.com); scholars differ on the list itself. Arabic and transliteration from the open '99 Names' project by Team Sazen (github.com/teamsazen/asmaulhusna), © 2026 99 Names contributors (MIT licence). English and Urdu meanings reviewed for this app. Recitation by the family of the app's maker"],
   ['Prayer times', 'Calculated on your phone with the open-source adhan library (Karachi method, Hanafi Asr)'],
 ];
 
@@ -62,9 +62,10 @@ export function AboutScreen({ app }: { app: AppCtx }) {
           {[
             ['headset-outline', 'Listen to the whole Quran with Urdu translation after every ayah, or choose one of 10 Arabic reciters'],
             ['book-outline', 'Read the Quran with Urdu and English, English transliteration, and the tafseer in Urdu and English'],
-            ['albums-outline', 'Quran book view: 15-line Indo-Pak pages, like the printed Quran'],
+            ['albums-outline', 'Quran book view: 13-line Indo-Pak pages like the printed Quran, with para, page, manzil and ruku marks'],
             ['mic-outline', 'Tafseer audio: Tafseer Ibn Kathir in Urdu, surah by surah'],
             ['hand-left-outline', 'Duas from the Quran, morning and evening azkar, and tasbeeh'],
+            ['star-outline', 'Asma ul Husna: learn the 99 Names of Allah one by one, or listen to all of them with each name highlighted'],
             ['time-outline', 'Prayer times, Qibla direction and the Islamic date'],
             ['flame-outline', 'Offline listening, favourite surahs, bookmarks, notes, a daily streak and sharing'],
           ].map(([icon, line]) => (
