@@ -248,11 +248,11 @@ const Page = memo(function Page({
       <ImageBackground source={FRAME} resizeMode="repeat" style={styles.band}>
         <View style={styles.inner}>
           <View style={[styles.head, { height: HEADH }]}>
-            <Text allowFontScaling={false} style={styles.headQ} numberOfLines={1}>{`${surahInfo(first.surah).ar} ${urduNum(first.surah)}`}</Text>
+            <Text allowFontScaling={false} style={[styles.headQ, styles.headSide, { textAlign: 'left' }]} numberOfLines={1}>{`${surahInfo(first.surah).ar} ${urduNum(first.surah)}`}</Text>
             <View style={styles.pageOval}>
-              <Text allowFontScaling={false} style={styles.headQ}>{urduNum(p + 1)}</Text>
+              <Text allowFontScaling={false} style={styles.headQ} numberOfLines={1}>{`\u00A0${urduNum(p + 1)}\u00A0`}</Text>
             </View>
-            <Text allowFontScaling={false} style={styles.headQ} numberOfLines={1}>{`${PARA_NAMES[para - 1]} ${urduNum(para)}`}</Text>
+            <Text allowFontScaling={false} style={[styles.headQ, styles.headSide, { textAlign: 'right' }]} numberOfLines={1}>{`${PARA_NAMES[para - 1]} ${urduNum(para)}`}</Text>
           </View>
           <View style={{ height: linesH, justifyContent: fewer ? 'center' : 'flex-start' }}>{body(() => slot)}</View>
           <View style={[styles.foot, { height: FOOTH }]}>
@@ -515,8 +515,9 @@ const styles = StyleSheet.create({
   band: { flex: 1, paddingTop: BAND, paddingBottom: BAND, paddingLeft: BAND, paddingRight: BAND_R, borderWidth: 1, borderColor: INK },
   inner: { flex: 1, borderWidth: 1.5, borderColor: INK, backgroundColor: PAPER, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, borderBottomWidth: 1.2, borderColor: INK },
-  headQ: { fontFamily: BOOK_FONT, fontSize: 15, color: INK, maxWidth: '40%' },
-  pageOval: { minWidth: 40, paddingHorizontal: 12, borderWidth: 1, borderColor: INK, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  headQ: { fontFamily: BOOK_FONT, fontSize: 15, color: INK },
+  headSide: { flex: 1 },
+  pageOval: { flexShrink: 0, minWidth: 40, paddingHorizontal: 12, borderWidth: 1, borderColor: INK, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   foot: { alignItems: 'center', justifyContent: 'center', borderTopWidth: 1.2, borderColor: INK },
   footText: { fontFamily: BOOK_FONT, fontSize: 13, color: INK },
   openFlowers: { flex: 1, padding: 22, justifyContent: 'center', borderWidth: 1.5, borderColor: INK },
