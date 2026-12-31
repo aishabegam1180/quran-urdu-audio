@@ -83,11 +83,9 @@ jobs:
             sleep 15
             adb exec-out screencap -p > shots/page-1.png
             for P in 2 3 67 244 407 847; do python3 tap.py "Page *"; sleep 2; python3 tap.py Page; sleep 2; adb shell input text $P; sleep 1; python3 tap.py Go; sleep 6; adb exec-out screencap -p > shots/page-$P.png; done
-            adb shell input keyevent 4
+            for k in 1 2 3; do adb shell input keyevent 4; sleep 3; python3 tap.py More try && break; done
             sleep 3
-            python3 tap.py More
-            sleep 3
-            python3 tap.py "Asma ul Husna"
+            python3 tap.py "Asma ul Husna" try || { adb shell input swipe 540 1800 540 700 400; sleep 2; python3 tap.py "Asma ul Husna"; }
             sleep 5
             adb exec-out screencap -p > shots/asma.png
             python3 tap.py "All 99 names, with Listen"
